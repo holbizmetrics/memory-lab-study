@@ -86,7 +86,12 @@ void randomizerChecks(){
   check(!button("diceMultiPart")->getToggleState()&&!button("diceTargetPart1")->isEnabled(),"multi-part Dice default");
   check(button("rollPatch")->isEnabled(),"default single-part roll disabled");
   toggle("diceMultiPart",true);
+  check(button("diceTargetPart2")->getToggleState()&&button("rollPatch")->isEnabled(),"Multi-part should start with the part being edited");
+  check(multi->randomizerSession.selectedParts==std::array<bool,4>{false,true,false,false},"enabling Multi-part added unrelated targets");
+  check(memorylab::patch::encode(*multi)==before,"enabling Multi-part changed the sound");
+  toggle("diceTargetPart2",false);
   check(!button("rollPatch")->isEnabled()&&!memorylab::randomizer::roll(*multi,11),"empty selection rolled");
+  check(button("rollPatch")->getButtonText()=="CHOOSE PARTS TO ROLL","empty selection missing guidance");
   toggle("diceTargetPart2",true);toggle("diceTargetPart4",true);
   button("diceInvert")->onClick();
   check(multi->randomizerSession.selectedParts==std::array<bool,4>{true,false,true,false},"invert selection failed");
@@ -121,6 +126,8 @@ void randomizerChecks(){
   check(button("diceMultiPart")->getToggleState()&&button("diceTargetPart3")->getToggleState(),"selection lost after editor reopen");
   button("diceSelectAll")->onClick();
   check(multi->randomizerSession.selectedParts==std::array<bool,4>{true,true,true,true},"select all failed");
+  toggle("diceMultiPart",false);toggle("diceMultiPart",true);
+  check(multi->randomizerSession.selectedParts==std::array<bool,4>{true,true,true,true},"enabling Multi-part replaced an existing selection");
   button("diceInvert")->onClick();
   check(!button("rollPatch")->isEnabled()&&button("undoRoll")->isEnabled(),"selection edit invalidated undo");
   button("undoRoll")->onClick();

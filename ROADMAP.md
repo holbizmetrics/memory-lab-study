@@ -69,6 +69,8 @@ rolls checked Parts 1–4. **Select All** and **Invert** set the scope.
 The existing locks apply to each checked part, and one Undo restores the
 whole roll. Single-part rolling is still the default. FL Studio listening
 and workflow confirmation are pending.
+Alpha.2 checks the part being edited when Multi-part is enabled with an
+empty selection. Clearing all checks prompts you to choose parts.
 
 ## Completed 0.27 parts and expression checkpoint
 

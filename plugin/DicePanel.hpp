@@ -12,6 +12,10 @@ class DicePanel final:public juce::Component {
  juce::TextButton roll{"ROLL NEW SOUND"},undo{"UNDO ROLL"};
  juce::Random rng;
  juce::String status{"Release held notes after a roll. SAVE a sound you want to keep."};
+ bool needsPartSelection()const{
+  const auto& session=processor.randomizerSession;
+  return session.multiPart&&std::none_of(session.selectedParts.begin(),session.selectedParts.end(),[](bool selected){return selected;});
+ }
 public:
  explicit DicePanel(MemoryLabProcessor&p):processor(p){
   setComponentID("dicePanel");
@@ -22,8 +26,13 @@ public:
   addAndMakeVisible(multiPart);
   multiPart.setComponentID("diceMultiPart");
   multiPart.setToggleState(p.randomizerSession.multiPart,juce::dontSendNotification);
-  multiPart.setTooltip("Enable to roll the checked parts together. Off rolls the part you are editing.");
-  multiPart.onClick=[this]{processor.randomizerSession.multiPart=multiPart.getToggleState();refresh();};
+  multiPart.setTooltip("Roll the checked parts together. With no parts checked, turning this on starts with the part you are editing.");
+  multiPart.onClick=[this]{
+   auto& session=processor.randomizerSession;
+   session.multiPart=multiPart.getToggleState();
+   if(needsPartSelection())session.selectedParts[std::size_t(processor.editingPart.load())]=true;
+   refresh();
+  };
   for(int part=0;part<4;++part){
    auto& button=partButtons[std::size_t(part)];
    const auto name=juce::String(part+1);
@@ -66,7 +75,7 @@ public:
   }
   selectAll.setEnabled(session.multiPart);
   invert.setEnabled(session.multiPart);
-  roll.setButtonText(session.multiPart?"ROLL SELECTED PARTS":"ROLL NEW SOUND");
+  roll.setButtonText(needsPartSelection()?"CHOOSE PARTS TO ROLL":session.multiPart?"ROLL SELECTED PARTS":"ROLL NEW SOUND");
   undo.setEnabled(memorylab::randomizer::canUndo(processor));
   roll.setEnabled(memorylab::randomizer::canRoll(processor));
   repaint();
@@ -87,9 +96,7 @@ public:
   g.setFont(juce::Font(juce::FontOptions(13.f)));for(int i=0;i<4;++i)g.drawFittedText(descriptions[i],40+196*i,188,170,72,juce::Justification::topLeft,4);
   g.setColour(amber);g.drawRoundedRectangle(762,26,62,62,10,2);
   for(auto point:{juce::Point<float>{778,42},{808,42},{793,57},{778,72},{808,72}})g.fillEllipse(point.x-3,point.y-3,6,6);
-  const auto& session=processor.randomizerSession;
-  const bool noParts=session.multiPart&&std::none_of(session.selectedParts.begin(),session.selectedParts.end(),[](bool selected){return selected;});
-  g.setColour(white);g.drawFittedText(noParts?"Check at least one part to roll.":status,40,360,785,32,juce::Justification::topLeft,2);
+  g.setColour(white);g.drawFittedText(needsPartSelection()?"Check a part above or click SELECT ALL.":status,40,360,785,32,juce::Justification::topLeft,2);
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(11.f)));g.drawText("Other sound edits invalidate undo. Rolls can differ in loudness.",40,397,790,20,juce::Justification::centredLeft);
  }
 };

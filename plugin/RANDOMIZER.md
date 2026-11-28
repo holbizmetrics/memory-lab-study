@@ -6,15 +6,17 @@ last roll. SAVE a result as a normal `.mlpatch`. No automatic files are created.
 
 ## Multi-part Dice in 0.30
 
-With **MULTI-PART** off, **ROLL NEW SOUND** still rolls the part you are
-editing. Turn it on and check any of Parts 1–4, then click **ROLL SELECTED
-PARTS**. **SELECT ALL** checks all four. **INVERT** swaps the checked and
-unchecked parts. You can prepare parts that are inactive in the current
-allocation.
+With **MULTI-PART** off, **ROLL NEW SOUND** rolls the part you are editing.
+When you turn it on with an empty selection, it checks the part you are
+editing so you can roll straight away. Check any additional parts, then
+click **ROLL SELECTED PARTS**. **SELECT ALL** checks all four. **INVERT**
+swaps the checked and unchecked parts. You can prepare parts that are
+inactive in the current allocation.
 
 Each checked part gets its own roll using the current section locks and
 BYPASS DRIVES choice. A single **UNDO ROLL** restores the setup from
-before the whole roll. With no parts checked, Roll is disabled.
+before the whole roll. If you clear the selection, the button shows
+**CHOOSE PARTS TO ROLL** until you check a part.
 Your selection survives closing and reopening the editor in the same
 instance. A new instance starts with Multi-part off and all four boxes empty.
 These choices live in the editor session. The resulting sounds save with the
