@@ -33,11 +33,42 @@ at zero in older patches. Holger confirmed the vibrato fade and heard the same
 behavior after reopening the FL Studio project with ENV 3 FADE at 100%.
 The extended low-pass bandwidth experiment and fidelity review are next.
 
-## Active 0.29 low-pass bandwidth checkpoint
+## Completed 0.29 low-pass bandwidth checkpoint
 
 [EXTENDED LP BW](plugin/EXTENDED-LOW-PASS.md) is a per-part option on
 FILTER / MODERN. It lets BANDWIDTH shape low-pass damping. The switch
-defaults to Legacy. FL Studio listening and recall are pending.
+defaults to Legacy. Holger confirmed the LP2 sweep and the Legacy switch
+comparison in FL Studio. After reopening the project with Rubber Ridge,
+he confirmed that EXTENDED LP BW was checked. FL Console read back
+Bandwidth at 4.00 oct and Modern Profile at 0.135.
+
+## Release-readiness checks
+
+The short FL Studio loop with Rubber Ridge used all eight voices and
+played cleanly. FL Studio's CPU meter reached 11%. Holger confirmed
+automation playback for Cutoff and several other controls, including
+Cutoff updating on both the Drive and Modern pages. He also reported
+clean playback during a longer sound-design session in FL Studio.
+Investigate any automation failures encountered in normal use.
+
+## Workflow additions
+
+### Per-part motion sequencing
+
+Start with one tempo-synced lane per part. Draw a curve or enter steps,
+assign the lane to a parameter such as cutoff, filter profile or resonance,
+and choose whether it loops or restarts on a new note. Save the lane,
+assignment and timing with the patch. For example, Part 1 could cycle
+through filter profiles over four bars while Part 2 holds a steady bass.
+The lane starts disabled in existing sounds.
+
+### 0.30 Multi-part Dice
+
+[Multi-part Dice](plugin/RANDOMIZER.md#multi-part-dice-in-030) optionally
+rolls checked Parts 1–4. **Select All** and **Invert** set the scope.
+The existing locks apply to each checked part, and one Undo restores the
+whole roll. Single-part rolling is still the default. FL Studio listening
+and workflow confirmation are pending.
 
 ## Completed 0.27 parts and expression checkpoint
 

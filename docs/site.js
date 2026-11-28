@@ -61,7 +61,7 @@ const views = {
   ],
   "dice-bypass": [
     "Preset randomizer editor",
-    "Roll bounded sounds, lock sections, undo the last roll, or bypass both drives on the next roll. Output and expression settings are preserved."
+    "Roll the part you are editing or choose several parts with Multi-part Dice. Section locks apply to each checked part. One Undo restores the whole roll."
   ]
 };
 const image = document.querySelector("#editor-image");

@@ -64,6 +64,77 @@ void randomizerChecks(){
  check(!roll->isEnabled()&&!memorylab::randomizer::roll(*p,99)&&memorylab::randomizer::canUndo(*p),"already bypassed all-locked roll should be a no-op");
  check(memorylab::randomizer::undo(*p)&&memorylab::patch::encode(*p)==beforeBypass,"undo did not restore drives and prior patch");
  editor.reset();editor.reset(p->createEditor());bypass=dynamic_cast<juce::ToggleButton*>(find(*editor,"diceBypassDrives"));check(bypass&&bypass->getToggleState(),"bypass choice lost across editor reopen");
+ // Use the multi-part controls through the same entry point as a user.
+ {
+  auto multi=std::make_unique<MemoryLabProcessor>();
+  set(*multi,"drive",7);set(*multi,"part2__drive",5);
+  set(*multi,"part3__voiceDrive",9);set(*multi,"part4__voiceDrive",6);
+  multi->editingPart=1;
+  const auto before=memorylab::patch::encode(*multi);
+  auto view=std::unique_ptr<juce::AudioProcessorEditor>(multi->createEditor());
+  auto button=[&](const char* id){
+   auto* control=dynamic_cast<juce::Button*>(find(*view,id));
+   check(control&&bool(control->onClick),"multi-part Dice control missing");
+   return control;
+  };
+  auto toggle=[&](const char* id,bool active){
+   auto* control=button(id);
+   control->setToggleState(active,juce::dontSendNotification);
+   control->onClick();
+  };
+  button("dicePage")->onClick();
+  check(!button("diceMultiPart")->getToggleState()&&!button("diceTargetPart1")->isEnabled(),"multi-part Dice default");
+  check(button("rollPatch")->isEnabled(),"default single-part roll disabled");
+  toggle("diceMultiPart",true);
+  check(!button("rollPatch")->isEnabled()&&!memorylab::randomizer::roll(*multi,11),"empty selection rolled");
+  toggle("diceTargetPart2",true);toggle("diceTargetPart4",true);
+  button("diceInvert")->onClick();
+  check(multi->randomizerSession.selectedParts==std::array<bool,4>{true,false,true,false},"invert selection failed");
+  toggle("lockFilter",true);
+  toggle("diceBypassDrives",true);
+  check(memorylab::patch::encode(*multi)==before,"multi-part controls changed the sound");
+
+  std::vector<juce::AudioProcessorParameter*> protectedParams;
+  for(auto* base:multi->getParameters()){
+   const auto& id=static_cast<juce::RangedAudioParameter*>(base)->paramID;
+   const auto localId=id.startsWith("part3__")?id.substring(7):id;
+   const bool selected=id.startsWith("part3__")||!id.startsWith("part");
+   const bool allowed=selected&&(localId=="drive"||localId=="voiceDrive"||
+    std::find(groups[0].begin(),groups[0].end(),localId)!=groups[0].end()||
+    std::find(groups[2].begin(),groups[2].end(),localId)!=groups[2].end()||
+    std::find(groups[3].begin(),groups[3].end(),localId)!=groups[3].end());
+   if(!allowed){protectedParams.push_back(base);base->addListener(&monitor);}
+  }
+  monitor.writes=0;
+  check(button("rollPatch")->isEnabled()&&memorylab::randomizer::roll(*multi,12345),"selected parts did not roll");
+  for(auto* parameter:protectedParams)parameter->removeListener(&monitor);
+  check(monitor.writes==0,"multi-part roll notified a locked or unselected parameter");
+  auto value=[&](const char* id){return multi->state.getRawParameterValue(id)->load();};
+  check(value("drive")==0&&value("part3__voiceDrive")==0&&value("part2__drive")==5&&value("part4__voiceDrive")==6,"selected drive bypass");
+  check(value("sawLevel")!=value("part3__sawLevel"),"parts did not get different rolls");
+  check(multi->editingPart.load()==1,"roll changed the edited part");
+  for(const char* id:{"lockOscillators","lockEnvelopes","lockMotion"})toggle(id,true);
+  check(!button("rollPatch")->isEnabled()&&!memorylab::randomizer::roll(*multi,11),"unselected drives kept roll enabled");
+  view.reset();
+  view.reset(multi->createEditor());
+  button("dicePage")->onClick();
+  check(button("diceMultiPart")->getToggleState()&&button("diceTargetPart3")->getToggleState(),"selection lost after editor reopen");
+  button("diceSelectAll")->onClick();
+  check(multi->randomizerSession.selectedParts==std::array<bool,4>{true,true,true,true},"select all failed");
+  button("diceInvert")->onClick();
+  check(!button("rollPatch")->isEnabled()&&button("undoRoll")->isEnabled(),"selection edit invalidated undo");
+  button("undoRoll")->onClick();
+  check(memorylab::patch::encode(*multi)==before&&!button("undoRoll")->isEnabled(),"one undo did not restore the setup");
+  button("diceSelectAll")->onClick();
+  button("rollPatch")->onClick();
+  check(value("drive")==0&&value("part2__drive")==0&&value("part3__voiceDrive")==0&&value("part4__voiceDrive")==0,"all-parts drive-only roll");
+  button("undoRoll")->onClick();
+  check(memorylab::patch::encode(*multi)==before,"undo after all-parts roll");
+  toggle("diceMultiPart",false);
+  button("rollPatch")->onClick();
+  check(value("drive")==7&&value("part2__drive")==0&&value("part3__voiceDrive")==9&&value("part4__voiceDrive")==6,"switching off multi-part did not restore single-part scope");
+  std::cout<<"PASS multi-part Dice: selected parts, protected host parameters, locks, bypass, all/invert, and one-roll undo\n";
+ }
  // Render an ensemble of seeded patches with drive bypassed: finite, audible fixtures.
  auto audioProcessor=std::make_unique<MemoryLabProcessor>();audioProcessor->prepareToPlay(48000,512);set(*audioProcessor,"drive",0);set(*audioProcessor,"depth",0);
  double maxPeak=0;

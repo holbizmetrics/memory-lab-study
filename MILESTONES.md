@@ -11,7 +11,7 @@ four-part voice architecture can be more work than several UI milestones.
 | --- | --- | --- |
 | Voices/parts | Eight voices, four sounds, layers/split/channels; Holger approved routing and recall | Fixed reservations; hardware allocation policy unknown |
 | Oscillators | Four saw/pulse levels, separate static widths, OSC 2 tuning/PWM, noise | OSC 1 PWM, measured SEM behavior; current-model sync evidence incomplete |
-| Filters | Classic sweep and modern BP4/XF4/LP2/LP3/LP4 profile with bandwidth; approved | Optional extended LP bandwidth added in 0.29. Listening and project recall pending. Exact hardware laws and nonlinearities remain unknown |
+| Filters | Classic sweep, Modern profiles and optional extended LP bandwidth approved in FL Studio | Exact hardware laws and nonlinearities remain unknown |
 | Envelopes | Four dAHDSR contours, optional curves/time scale; amplitude and recall approved | Measured hardware laws and further time modulation remain |
 | LFOs | Four sources with four shapes, bipolar/unipolar options and explicit routes; approved | Further evidenced routing, ranges and modulation of modulators |
 | Output/drive | Post-filter voice clipping, shared memory drive and bypass | Original drive; post-filter amp VCA, stereo voice pan, unison and multi-out incomplete |
@@ -223,4 +223,29 @@ After reopening the saved project, he confirmed that ENV 3 FADE recalled at
 per part. 530 controls, patch schema 27 and host state 29. Legacy is the
 default for older sounds. The VST3 passed the three low-pass profile
 comparisons. The native reference phrase, 42 earlier VST3 captures, and
-Two Lanterns stayed exact. FL Studio listening and project recall are pending.
+Two Lanterns stayed exact.
+
+0.29 alpha.1 listening update: Holger confirmed the LP2 bandwidth sweep
+and Legacy comparison in FL Studio. After reopening the project with
+Rubber Ridge, he confirmed EXTENDED LP BW was checked. FL Console read
+back Bandwidth at 4.00 oct and Modern Profile at 0.135.
+
+Release-readiness check: Holger looped an eight-note Rubber Ridge chord
+at 130 BPM in FL Studio on 0.29 alpha.1. Memory Lab showed 8 / 8 voices
+with Part 1 in Single allocation and Unison at 1. FL Studio's CPU meter
+reached 11%, and he reported clean playback without gaps or stutters.
+This result covers the short single-instance loop.
+
+FL Studio automation check: Holger confirmed playback for Cutoff and
+several other controls in 0.29. The automated Cutoff was reflected on
+both the Drive and Modern pages. Check further controls when a specific
+automation problem comes up in normal use.
+
+Longer playback check: Holger reported clean playback while playing
+and shaping sounds in FL Studio on 0.29.
+
+0.30 alpha.1 adds Multi-part Dice with four opt-in targets, Select All,
+Invert, and one Undo for the whole roll. Tests cover scope and lock
+isolation, bypass, and editor reopen. Four seeded 0.29 single-part rolls
+and the existing VST3 audio fixtures matched exactly. FL Studio
+workflow confirmation is pending.

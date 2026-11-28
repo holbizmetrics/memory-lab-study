@@ -1,8 +1,24 @@
-# Patch dice — 0.11
+# Patch Dice
 
 DICE below the output section opens a patch generator. ROLL NEW SOUND varies
 unlocked sections; UNDO ROLL restores the whole patch from immediately before the
 last roll. SAVE a result as a normal `.mlpatch`. No automatic files are created.
+
+## Multi-part Dice in 0.30
+
+With **MULTI-PART** off, **ROLL NEW SOUND** still rolls the part you are
+editing. Turn it on and check any of Parts 1–4, then click **ROLL SELECTED
+PARTS**. **SELECT ALL** checks all four. **INVERT** swaps the checked and
+unchecked parts. You can prepare parts that are inactive in the current
+allocation.
+
+Each checked part gets its own roll using the current section locks and
+BYPASS DRIVES choice. A single **UNDO ROLL** restores the setup from
+before the whole roll. With no parts checked, Roll is disabled.
+Your selection survives closing and reopening the editor in the same
+instance. A new instance starts with Multi-part off and all four boxes empty.
+These choices live in the editor session. The resulting sounds save with the
+patch or FL Studio project.
 
 Four independent locks preserve the parameters in these sections:
 

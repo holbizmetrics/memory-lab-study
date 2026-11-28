@@ -3,6 +3,9 @@
 The [hardware coverage audit](RELIC-COVERAGE-AUDIT.md) and [clickable next route](roadmap/index.html)
 now identify confirmed gaps, approximations and unknowns after approved 0.20.
 
+0.30 alpha.1 adds [Multi-part Dice](plugin/RANDOMIZER.md#multi-part-dice-in-030).
+See [alpha.1 notes](releases/v0.30.0-alpha.1.md).
+
 0.29 alpha.1 adds [optional low-pass bandwidth shaping](plugin/EXTENDED-LOW-PASS.md).
 See [alpha.1 notes](releases/v0.29.0-alpha.1.md).
 
