@@ -32,6 +32,7 @@ public:
  memorylab::RandomizerSession randomizerSession;
  memorylab::PresetSession presetSession;
  std::atomic<int> editingPart{0}; // editor selection, not a sound/host parameter
+ std::atomic<unsigned> mutedParts{0},soloedParts{0}; // temporary audition controls
  static juce::String partId(int part,const juce::String&base){return part==0||base.startsWith("arp")?base:"part"+juce::String(part+1)+"__"+base;}
  juce::String editId(const juce::String&base)const{return partId(editingPart.load(),base);}
  void copyPart(int from,int to);

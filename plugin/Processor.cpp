@@ -487,6 +487,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
   arp.reset();
  }
  updateRouting();
+ synth.setAudition(mutedParts.load(),soloedParts.load());
  const int count=audio.getNumSamples();
  auto* left=audio.getWritePointer(0);
  auto* right=audio.getNumChannels()>1?audio.getWritePointer(1):nullptr;

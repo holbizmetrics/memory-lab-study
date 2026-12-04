@@ -10,6 +10,9 @@ class PartSynth {
  std::array<Synth,4> parts{};
  PartAllocator allocator;
  bool ready=false;
+ unsigned audibleParts=0xf;
+ std::array<float,4> auditionGain{{1.f,1.f,1.f,1.f}};
+ float auditionStep=1.f;
  int start(int part)const{int n=0;for(int p=0;p<part;++p)n+=allocator.layout()[p].voices;return n;}
  void sync(){
   int global=0;
@@ -22,7 +25,9 @@ class PartSynth {
   int only=-1,enabled=0;
   for(int p=0;p<4;++p)if(allocator.layout()[p].voices){only=p;++enabled;}
   // No arithmetic or extra latency in the one-part route.
-  if(enabled==1){const bool ok=parts[only].render(out,frames,nullptr,0,right);sync();return ok;}
+  if(enabled==1&&(audibleParts&(1u<<only))&&auditionGain[only]==1.f){
+   const bool ok=parts[only].render(out,frames,nullptr,0,right);sync();return ok;
+  }
   std::fill_n(out,frames,0.f);
   if(right)std::fill_n(right,frames,0.f);
   if(enabled==0)return true;
@@ -32,8 +37,19 @@ class PartSynth {
    const auto n=std::min(scratch.size(),frames-offset);
    for(int p=0;p<4;++p)if(allocator.layout()[p].voices){
     if(!parts[p].render(scratch.data(),n,nullptr,0,right?scratchRight.data():nullptr))return false;
-    for(std::size_t i=0;i<n;++i)out[offset+i]+=scratch[i];
-    if(right)for(std::size_t i=0;i<n;++i)right[offset+i]+=scratchRight[i];
+    const float target=(audibleParts&(1u<<p))?1.f:0.f;
+    auto& gain=auditionGain[p];
+    if(gain==target){
+     if(target==0.f)continue;
+     for(std::size_t i=0;i<n;++i)out[offset+i]+=scratch[i];
+     if(right)for(std::size_t i=0;i<n;++i)right[offset+i]+=scratchRight[i];
+    }else{
+     for(std::size_t i=0;i<n;++i){
+      gain+=std::clamp(target-gain,-auditionStep,auditionStep);
+      out[offset+i]+=scratch[i]*gain;
+      if(right)right[offset+i]+=scratchRight[i]*gain;
+     }
+    }
    }
   }
   sync();return true;
@@ -43,6 +59,9 @@ public:
   if(!std::isfinite(sr)||sr<44100||sr>192000)return false;
   for(auto&p:parts)if(!p.prepare(sr))return false;
   allocator=PartAllocator{};
+  audibleParts=0xf;
+  auditionGain.fill(1.f);
+  auditionStep=1.f/static_cast<float>(sr*.005);
   ready=true;return true;
  }
  void setMpePitch(bool enabled){
@@ -50,6 +69,12 @@ public:
   for(auto& part:parts)part.setMpePitch(enabled);
  }
  const PartAllocator::Layout& layout()const{return allocator.layout();}
+ void setAudition(unsigned muted,unsigned soloed){
+  unsigned active=0;
+  for(int p=0;p<4;++p)if(allocator.layout()[p].voices)active|=1u<<p;
+  const auto activeSolos=soloed&active;
+  audibleParts=activeSolos?activeSolos:~muted;
+ }
  bool setUnisonSize(int part,int size){
   if(part<0||part>3)return false;
   if(allocator.requestedUnison(part)==size)return true;

@@ -8,11 +8,12 @@ class PartPanel final:public juce::Component {
  juce::ToggleButton mpePitch{"MPE PITCH"};
  std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> mpePitchAttachment;
  std::array<juce::ComboBox,4>channels;
- std::array<juce::TextButton,4>edit,copy;
+ std::array<juce::TextButton,4>edit,copy,mute,solo;
  std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>modeAttachment;
  std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>splitAttachment;
  std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>,4>channelAttachments;
  int allocation()const{return int(std::round(processor.state.getRawParameterValue("partMode")->load()));}
+ static int reservedVoices(int allocationMode,int part){return allocationMode==0?(part==0?8:0):allocationMode==3?2:part<2?4:0;}
 public:
  std::function<void()> onSelect;
  explicit PartPanel(MemoryLabProcessor&p):processor(p){
@@ -36,24 +37,54 @@ public:
    for(int c=1;c<=16;++c)channel.addItem("Channel "+juce::String(c),c+1);
    channel.setTooltip("Receive notes on this MIDI channel, or OMNI. Channel changes clear held notes.");
    channelAttachments[part]=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(p.state,"part"+juce::String(part+1)+"Channel",channel);
+   for(auto* control:{&mute[part],&solo[part]}){
+    const bool isSolo=control==&solo[part];
+    const juce::String label=isSolo?"Solo":"Mute";
+    addAndMakeVisible(*control);
+    control->setButtonText(label.toUpperCase());
+    control->setTitle(label+" Part "+juce::String(part+1));
+    control->setComponentID(label.toLowerCase()+"Part"+juce::String(part+1));
+    control->setTooltip(isSolo?"Hear soloed parts, including muted parts while solo is on.":"Silence this part in the layer. Its notes and sound settings continue.");
+    control->onClick=[this,part,isSolo]{
+     auto& mask=isSolo?processor.soloedParts:processor.mutedParts;
+     mask.fetch_xor(1u<<part);
+     refresh();
+    };
+   }
   }
  }
- void refresh(){split.setEnabled(allocation()==2);split.setAlpha(allocation()==2?1.f:.35f);for(int p=0;p<4;++p)edit[p].setToggleState(processor.editingPart.load()==p,juce::dontSendNotification);repaint();}
+ void refresh(){
+  const int allocationMode=allocation();
+  split.setEnabled(allocationMode==2);split.setAlpha(allocationMode==2?1.f:.35f);
+  const auto muteMask=processor.mutedParts.load(),soloMask=processor.soloedParts.load();
+  for(int p=0;p<4;++p){
+   const bool active=reservedVoices(allocationMode,p)>0;
+   edit[p].setToggleState(processor.editingPart.load()==p,juce::dontSendNotification);
+   mute[p].setEnabled(active);solo[p].setEnabled(active);
+   mute[p].setToggleState(active&&(muteMask&(1u<<p)),juce::dontSendNotification);
+   solo[p].setToggleState(active&&(soloMask&(1u<<p)),juce::dontSendNotification);
+  }
+  repaint();
+ }
  void resized()override{
   mode.setBounds(32,72,260,32);split.setBounds(335,72,330,32);mpePitch.setBounds(690,72,145,32);
-  for(int p=0;p<4;++p){const int y=150+p*44;edit[p].setBounds(32,y,165,32);copy[p].setBounds(222,y,135,32);channels[p].setBounds(390,y,165,32);}
+  for(int p=0;p<4;++p){
+   const int y=150+p*44;
+   edit[p].setBounds(32,y,145,32);copy[p].setBounds(194,y,125,32);channels[p].setBounds(336,y,133,32);
+   mute[p].setBounds(486,y,56,32);solo[p].setBounds(550,y,56,32);
+  }
  }
  void paint(juce::Graphics&g)override{
   g.fillAll(juce::Colour(0xff101819));g.setColour(juce::Colour(0xffe5eee8));g.setFont(juce::Font(juce::FontOptions(23.f,juce::Font::bold)));g.drawText("PARTS / EIGHT VOICES TOTAL",32,8,760,38,juce::Justification::centredLeft);
-  g.setColour(juce::Colour(0xff91a9a1));g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("ALLOCATION",32,48,260,20,juce::Justification::centredLeft);g.drawText("SPLIT / MIDI NOTE NUMBER",335,48,330,20,juce::Justification::centredLeft);g.drawText("EDIT SOUND",32,121,165,22,juce::Justification::centredLeft);g.drawText("COPY SOUND",222,121,135,22,juce::Justification::centredLeft);g.drawText("MIDI INPUT",390,121,165,22,juce::Justification::centredLeft);g.drawText("VOICE RESERVATION / ZONE",585,121,245,22,juce::Justification::centredLeft);
+  g.setColour(juce::Colour(0xff91a9a1));g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("ALLOCATION",32,48,260,20,juce::Justification::centredLeft);g.drawText("SPLIT / MIDI NOTE NUMBER",335,48,330,20,juce::Justification::centredLeft);g.drawText("EDIT SOUND",32,121,145,22,juce::Justification::centredLeft);g.drawText("COPY SOUND",194,121,125,22,juce::Justification::centredLeft);g.drawText("MIDI INPUT",336,121,133,22,juce::Justification::centredLeft);g.drawText("VOICE RESERVATION / ZONE",623,121,220,22,juce::Justification::centredLeft);
   const int m=allocation(),n=int(std::round(processor.state.getRawParameterValue("splitNote")->load()));
   for(int p=0;p<4;++p){
-   const int count=m==0?(p==0?8:0):m==3?2:p<2?4:0;
+   const int count=reservedVoices(m,p);
    const auto zone=m==2&&p<2?(p==0?"MIDI 0-"+juce::String(n-1):"MIDI "+juce::String(n)+"-127"):juce::String("Full keyboard");
-   g.setColour(count?juce::Colour(0xffb9e7cb):juce::Colour(0xff657b75));g.drawText(count?juce::String(count)+" voices / "+zone:"Inactive in this allocation",585,150+p*44,245,32,juce::Justification::centredLeft);
+   g.setColour(count?juce::Colour(0xffb9e7cb):juce::Colour(0xff657b75));g.drawText(count?juce::String(count)+" voices / "+zone:"Inactive in this allocation",623,150+p*44,220,32,juce::Justification::centredLeft);
   }
   g.setColour(juce::Colour(0xff91a9a1));g.drawText("Routing edits silence held notes. Layer outputs add together; lower part OUTPUT levels as needed.",32,337,800,24,juce::Justification::centredLeft);
-  g.drawText("Sound pages, OUTPUT, SOUNDS and DICE edit the selected part. ARP is global.",32,364,800,22,juce::Justification::centredLeft);
+  g.drawText("MUTE and SOLO audition parts. EDIT PART selects the sound controls and single-part Dice target.",32,364,800,22,juce::Justification::centredLeft);
   g.drawText("SAVE / LOAD store the whole setup. INIT resets every part and allocation.",32,388,800,22,juce::Justification::centredLeft);
  }
 };

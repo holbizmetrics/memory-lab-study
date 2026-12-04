@@ -28,8 +28,45 @@ void partWrapperChecks(){
  click("partsPage");click("editPart1");check(find(*editor,"cutoff"),"original knobs did not rebind");
  const auto selection=patch::encode(*p);for(int i=0;i<8;++i){click("partsPage");click(i%2?"editPart4":"editPart2");}
  check(patch::encode(*p)==selection,"part navigation changed sound");
+ click("partsPage");click("mutePart3");click("soloPart3");
+ check(p->mutedParts.load()==4&&p->soloedParts.load()==4&&p->editingPart.load()==3,"audition controls changed the editing target");
+ check(patch::encode(*p)==selection,"audition controls changed the patch");
+ juce::MemoryBlock auditionState;p->getStateInformation(auditionState);
+ restored->setStateInformation(auditionState.getData(),int(auditionState.getSize()));
+ check(restored->mutedParts.load()==0&&restored->soloedParts.load()==0&&patch::encode(*restored)==selection,"audition leaked into saved state");
  click("initPatch");check(p->editingPart.load()==0&&p->state.getRawParameterValue("partMode")->load()==0,"INIT did not reset parts/selection");
  auto factory=std::make_unique<MemoryLabProcessor>();check(patch::encode(*p)==patch::encode(*factory),"INIT not complete");
+ auto isolated=std::make_unique<MemoryLabProcessor>();
+ auto reference=std::make_unique<MemoryLabProcessor>();
+ for(auto* instance:{isolated.get(),reference.get()}){
+  instance->prepareToPlay(48000,512);
+  set(*instance,"partMode",3);
+  set(*instance,"part3__cutoff",600);
+ }
+ isolated->mutedParts=4;
+ isolated->soloedParts=4;
+ reference->mutedParts=11;
+ juce::AudioBuffer<float> isolatedAudio(2,512),referenceAudio(2,512);
+ auto renderHeld=[&](MemoryLabProcessor& instance,juce::AudioBuffer<float>& buffer){
+  juce::MidiBuffer notes;
+  notes.addEvent(juce::MidiMessage::noteOn(1,60,(juce::uint8)100),0);
+  for(int block=0;block<10;++block)instance.processBlock(buffer,notes);
+ };
+ renderHeld(*isolated,isolatedAudio);
+ renderHeld(*reference,referenceAudio);
+ check(power(isolatedAudio)>1e-8,"part 3 isolation test was silent");
+ auto checkSameMix=[&]{
+  for(int channel=0;channel<2;++channel)
+   check(std::equal(isolatedAudio.getReadPointer(channel),isolatedAudio.getReadPointer(channel)+512,
+                    referenceAudio.getReadPointer(channel)),"solo and complementary mutes isolated different mixes");
+ };
+ checkSameMix();
+ isolated->soloedParts=5;
+ reference->mutedParts=10;
+ renderHeld(*isolated,isolatedAudio);
+ renderHeld(*reference,referenceAudio);
+ check(power(isolatedAudio)>1e-8,"parts 1 and 3 together were silent");
+ checkSameMix();
  double peak=0;
  for(double sr:{44100.,48000.,96000.,192000.}){
   auto play=std::make_unique<MemoryLabProcessor>();play->prepareToPlay(sr,257);
@@ -39,9 +76,19 @@ void partWrapperChecks(){
   play->processBlock(a,m);check(play->voiceCount.load()==8,"wrapper global eight-voice cap");
   double energy=0;for(int b=0;b<100;++b){play->processBlock(a,m);energy+=power(a);peak=std::max(peak,double(a.getMagnitude(0,0,a.getNumSamples())));}
   check(energy>1e-6,"multipart wrapper silent");
+  auto audition=[&](unsigned muted,unsigned soloed){
+   play->mutedParts=muted;play->soloedParts=soloed;
+   for(int block=0;block<6;++block){m.clear();play->processBlock(a,m);}
+   return power(a);
+  };
+  check(audition(15,0)==0&&play->voiceCount.load()==8,"mute did not silence the mix or changed the allocation");
+  check(audition(15,4)>1e-8&&play->voiceCount.load()==8,"solo did not reveal the held muted part");
+  check(audition(15,0)==0&&audition(0,0)>1e-8,"clearing solo or mute did not restore the expected mix");
   set(*play,"partMode",2);set(*play,"splitNote",60);set(*play,"part1Channel",1);set(*play,"part2Channel",2);
   play->processBlock(a,m);check(play->voiceCount.load()==0,"routing change stranded held notes");
+  play->soloedParts=4; // An inactive part must not silence the active layout.
   m.addEvent(juce::MidiMessage::noteOn(1,48,(juce::uint8)100),0);m.addEvent(juce::MidiMessage::noteOn(2,72,(juce::uint8)100),0);play->processBlock(a,m);check(play->voiceCount.load()==2,"split/channel wrapper routing");
+  check(audition(0,4)>1e-8,"inactive solo silenced the split");
   m.addEvent(juce::MidiMessage::allSoundOff(1),0);play->processBlock(a,m);check(play->voiceCount.load()==1,"part channel panic isolation");
   m.addEvent(juce::MidiMessage::allSoundOff(2),0);play->processBlock(a,m);check(play->voiceCount.load()==0,"part panic did not clear");
   set(*play,"partMode",0);play->releaseResources();play->prepareToPlay(sr,257);m.addEvent(juce::MidiMessage::noteOn(1,48,(juce::uint8)100),0);play->processBlock(a,m);check(play->voiceCount.load()==1,"prepare retained old allocation");
