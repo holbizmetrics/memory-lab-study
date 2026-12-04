@@ -6,6 +6,7 @@
 #include <cstdint>
 #include "filter-family.hpp"
 #include "modern-filter.hpp"
+#include "motion-lane.hpp"
 
 namespace memorylab {
 constexpr double pi=3.14159265358979323846;
@@ -48,9 +49,10 @@ inline double envelopeLevel(double elapsed,const EnvelopeSettings&s){
 }
 inline double lfoPolarity(double bipolar,double amount){return amount==0?bipolar:bipolar+(1-bipolar)*(.5*amount);}
 // Zero-depth route leaves the original value/arithmetic untouched.
-inline double filterRouteValue(double base,double envDepth,double lfoDepth,double env,double lfo,double low,double high){
- if(envDepth==0&&lfoDepth==0)return base;
+inline double filterRouteValue(double base,double envDepth,double lfoDepth,double env,double lfo,double low,double high,double motion=0){
+ if(envDepth==0&&lfoDepth==0&&motion==0)return base;
  double offset=0;if(envDepth!=0)offset+=envDepth*env;if(lfoDepth!=0)offset+=lfoDepth*lfo;
+ if(motion!=0)offset+=motion;
  return std::clamp(base+offset,low,high);
 }
 struct Parameters {
@@ -186,6 +188,9 @@ public:
  double pulse(double phase,double dt,double width)const{return saw(phase-width,dt)-saw(phase,dt);}
 };
 class Synth {
+ MotionLane motionLane;
+ double motionPhase=0,motionIncrement=0,motionValue=0;
+ bool motionWaiting=false;
 #if MEMORYLAB_EXPERIMENTAL_FILTER_FAMILY
  int studyFilterMode=0;
 #endif
@@ -381,6 +386,7 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   voice.keyDown=false;
  }
  void startVoice(Voice* chosen,const Event&e){
+  if(motionLane.enabled&&motionLane.restartOnNote){motionPhase=0;motionWaiting=false;}
   if(mpePitch&&e.channel!=0&&heldVoices(e.channel)==0){
    bend[e.channel]=bendTarget[e.channel];
    memberPressure[e.channel]=memberPressureTarget[e.channel];
@@ -488,12 +494,15 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   if(current.env3Cutoff!=0)cutoffExponent+=current.env3Cutoff*env3;
   if(current.env4Cutoff!=0)cutoffExponent+=current.env4Cutoff*env4;
   if(current.keyTrack!=0)cutoffExponent+=current.keyTrack*(v.note-60)/12.;
+  if(motionLane.destination==MotionDestination::cutoff&&motionValue!=0)cutoffExponent+=2*motionValue;
   const double cutoff=std::clamp(current.cutoff*std::exp2(cutoffExponent),30.,std::min(18000.,sr*.4));
-  const double routedQ=filterRouteValue(current.q,current.filterRoutes[2],current.filterRoutes[3],env3,lfo,.5,8.);
+  const double resonanceMotion=motionLane.destination==MotionDestination::resonance?2*motionValue:0;
+  const double routedQ=filterRouteValue(current.q,current.filterRoutes[2],current.filterRoutes[3],env3,lfo,.5,8.,resonanceMotion);
   const bool profileRoutesActive=target.modernEnabled>=.5||target.filterFamily==0;
   const double envProfile=profileRoutesActive?current.filterRoutes[0]:0,lfoProfile=profileRoutesActive?current.filterRoutes[1]:0;
-  const double classicProfile=filterRouteValue(current.profile,envProfile,lfoProfile,env3,lfo,0.,1.);
-  const double modernProfile=filterRouteValue(current.modernProfile,envProfile,lfoProfile,env3,lfo,0.,1.);
+  const double profileMotion=motionLane.destination==MotionDestination::profile?.5*motionValue:0;
+  const double classicProfile=filterRouteValue(current.profile,envProfile,lfoProfile,env3,lfo,0.,1.,profileMotion);
+  const double modernProfile=filterRouteValue(current.modernProfile,envProfile,lfoProfile,env3,lfo,0.,1.,profileMotion);
   double output=v.filter.tick(x,sr,cutoff,routedQ,classicProfile);
   const auto extended=v.extendedFilter.tickAll(x,sr,cutoff,routedQ);
   const double modern=filterWeights[0]+filterWeights[1]+filterWeights[2];
@@ -548,7 +557,20 @@ public:
 #endif
  bool prepare(double rate){if(!std::isfinite(rate)||rate<44100||rate>192000)return false;sr=rate;bank.prepare();reset();return true;}
  void setMpePitch(bool enabled){mpePitch=enabled;bend={};bendTarget={};memberPressure={};memberPressureTarget={};memberTimbre={};memberTimbreTarget={};}
- void reset(){setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};}
+ void reset(){setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};motionLane={};motionPhase=motionIncrement=motionValue=0;motionWaiting=false;}
+ void setMotionLane(const MotionLane& next,double bpm,double ppq){
+  if(!next.enabled){motionLane={};motionValue=0;return;}
+  if(!motionLane.enabled||motionLane.restartOnNote!=next.restartOnNote){
+   motionPhase=0;motionWaiting=next.restartOnNote;
+  }
+  motionLane=next;
+  motionIncrement=bpm/(60*sr*next.beats());
+  if(!next.restartOnNote&&std::isfinite(ppq)){
+   const auto phase=ppq/next.beats();
+   motionPhase=phase-std::floor(phase);
+  }
+ }
+ double motionLanePhase()const{return motionLane.enabled&&!motionWaiting?motionPhase:-1.;}
  std::size_t activeVoices()const{std::size_t n=0;for(const auto&v:voices)n+=v.active;return n;}
  void primeParameters(){current=target;memory.prime(target);wideRunning=false;for(int i=0;i<3;++i)filterWeights[i]=target.filterFamily==i+1?1.:0.;}
  std::size_t heldVoices(int channel=-1)const{std::size_t n=0;for(const auto&v:voices)if(v.active&&v.keyDown&&(channel<0||v.channel==channel))++n;return n;}
@@ -580,6 +602,13 @@ public:
   std::size_t j=0;const double smooth=1-std::exp(-1/(sr*.02));
   for(std::size_t i=0;i<frames;++i){
    while(j<count&&events[j].offset==i)apply(events[j++]);
+   if(motionLane.enabled){
+    motionValue=motionLane.sample(motionPhase);
+    if(!motionWaiting){
+     motionPhase+=motionIncrement;
+     if(motionPhase>=1)motionPhase-=1;
+    }
+   }
    current.detune+=(target.detune-current.detune)*smooth;current.pulseWidth+=(target.pulseWidth-current.pulseWidth)*smooth;
    current.cutoff+=(target.cutoff-current.cutoff)*smooth;current.q+=(target.q-current.q)*smooth;current.volume+=(target.volume-current.volume)*smooth;
    current.profile+=(target.profile-current.profile)*smooth;

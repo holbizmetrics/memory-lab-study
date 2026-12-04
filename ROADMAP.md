@@ -53,14 +53,15 @@ Investigate any automation failures encountered in normal use.
 
 ## Workflow additions
 
-### Per-part motion sequencing
+### 0.32 Per-part motion sequencing
 
-Start with one tempo-synced lane per part. Draw a curve or enter steps,
-assign the lane to a parameter such as cutoff, filter profile or resonance,
-and choose whether it loops or restarts on a new note. Save the lane,
-assignment and timing with the patch. For example, Part 1 could cycle
-through filter profiles over four bars while Part 2 holds a steady bass.
-The lane starts disabled in existing sounds.
+**Parts → Sequence** has one tempo-synced, eight-point curve per part.
+Route it to cutoff, filter profile or resonance, and choose host-aligned
+looping or a restart on each new note. Curves and routing save with the
+patch. Older sounds open with the lanes disabled. The first FL listening
+check can use Mute and Solo to isolate the sequenced part.
+
+[0.32 alpha.1 release notes](releases/v0.32.0-alpha.1.md)
 
 ### 0.30 Multi-part Dice
 

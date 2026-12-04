@@ -33,6 +33,11 @@ public:
  memorylab::PresetSession presetSession;
  std::atomic<int> editingPart{0}; // editor selection, not a sound/host parameter
  std::atomic<unsigned> mutedParts{0},soloedParts{0}; // temporary audition controls
+ std::array<std::atomic<std::uint64_t>,4> motionLanes{{0,0,0,0}};
+ std::array<std::atomic<float>,4> motionPositions{{-1.f,-1.f,-1.f,-1.f}};
+ void setMotionLane(int part,const memorylab::MotionLane& lane);
+ void writeMotionLanes(juce::XmlElement&,int skipPart=-1)const;
+ static bool readMotionLanes(const juce::XmlElement&,std::array<std::uint64_t,4>&);
  static juce::String partId(int part,const juce::String&base){return part==0||base.startsWith("arp")?base:"part"+juce::String(part+1)+"__"+base;}
  juce::String editId(const juce::String&base)const{return partId(editingPart.load(),base);}
  void copyPart(int from,int to);

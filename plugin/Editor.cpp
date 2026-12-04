@@ -258,9 +258,12 @@ public:
 #include "DicePanel.hpp"
 #include "PresetPanel.hpp"
 #include "PartPanel.hpp"
+#include "MotionLanePanel.hpp"
 
 class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer {
  MemoryLabProcessor&processor;PanelLook look;DicePanel dicePanel;PresetPanel presetPanel;PartPanel partPanel;
+ MotionLanePanel motionLanePanel;
+ juce::TextButton motionLanePage{"SEQUENCE"};
  struct Knob{juce::Label label;juce::Slider slider;std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>attachment;};
  std::array<Knob,8>knobs;
  juce::Slider output;juce::ToggleButton phase{"RESET OSC PHASE"};
@@ -298,11 +301,14 @@ class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer 
  float value(const char*id)const{return processor.state.getRawParameterValue(processor.editId(id))->load();}
  void select(int index){selected=index;for(int i=0;i<8;++i){knobs[std::size_t(i)].slider.getProperties().set("selected",i==selected);knobs[std::size_t(i)].slider.repaint();}repaint();}
  void page(int next){
+  motionLanePanel.setVisible(next==26);motionLanePage.setVisible(next==23||next==26);
+  motionLanePage.setToggleState(next==26,juce::dontSendNotification);
+  if(next==26)motionLanePanel.refresh();
   extendedLowPassAttachment.reset();
   extendedLowPass.setVisible(next==22);
   if(next==22)extendedLowPassAttachment=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.state,processor.editId("extendedLowPass"),extendedLowPass);
   pageIndex=next;filterModRoutesPage.setVisible(next==7||next==22||next==24);filterModRoutesPage.setToggleState(next==24,juce::dontSendNotification);partPanel.setVisible(next==23);partsPage.setToggleState(next==23,juce::dontSendNotification);filterFamiliesPage.setVisible(next==7||next==22||next==24);modernFilterPage.setVisible(next==7||next==22||next==24);filterFamiliesPage.setToggleState(next==7,juce::dontSendNotification);modernFilterPage.setToggleState(next==22,juce::dontSendNotification);oscTuningPage.setVisible(next==6||next==21||next==25);oscMixPage.setVisible(next==6||next==21||next==25);oscTuningPage.setToggleState(next==6,juce::dontSendNotification);oscMixPage.setToggleState(next==21,juce::dontSendNotification);osc1PwmPage.setVisible(next==6||next==21||next==25);osc1PwmPage.setToggleState(next==25,juce::dontSendNotification);presetPanel.setVisible(next==11);presetPage.setToggleState(next==11,juce::dontSendNotification);dicePanel.setVisible(next==9);dicePage.setToggleState(next==9,juce::dontSendNotification);isMotion=next==1||next==8||(next>=12&&next<=17);isEnvelope=next==2||next==3||next==18||next==19||next==20;envelopeRoutesPage.setVisible(isEnvelope);envelopeRoutesPage.setToggleState(next==20,juce::dontSendNotification);env3Page.setVisible(isEnvelope);env4Page.setVisible(isEnvelope);env3Page.setToggleState(next==18,juce::dontSendNotification);env4Page.setToggleState(next==19,juce::dontSendNotification);binding=true;voicePage.setToggleState(next==0||next==10,juce::dontSendNotification);motionPage.setToggleState(isMotion,juce::dontSendNotification);envelopePage.setToggleState(isEnvelope,juce::dontSendNotification);arpPage.setToggleState(next==4,juce::dontSendNotification);drivePage.setToggleState(next==5,juce::dontSendNotification);oscPage.setToggleState(next==6||next==21||next==25,juce::dontSendNotification);familyPage.setToggleState(next==7||next==22||next==24,juce::dontSendNotification);ampPage.setToggleState(next==2,juce::dontSendNotification);filterPage.setToggleState(next==3,juce::dontSendNotification);ampPage.setVisible(isEnvelope);filterPage.setVisible(isEnvelope);motion2Page.setVisible(isMotion);motion2ClockPage.setVisible(isMotion);motion2Page.setToggleState(next==12,juce::dontSendNotification);motion2ClockPage.setToggleState(next==13,juce::dontSendNotification);motion3Page.setVisible(isMotion);motion3ClockPage.setVisible(isMotion);motion3Page.setToggleState(next==14,juce::dontSendNotification);motion3ClockPage.setToggleState(next==15,juce::dontSendNotification);motion4Page.setVisible(isMotion);motion4ClockPage.setVisible(isMotion);motion4Page.setToggleState(next==16,juce::dontSendNotification);motion4ClockPage.setToggleState(next==17,juce::dontSendNotification);motionControlsPage.setVisible(isMotion);motionClockPage.setVisible(isMotion);motionControlsPage.setToggleState(next==1,juce::dontSendNotification);motionClockPage.setToggleState(next==8,juce::dontSendNotification);voiceSoundPage.setVisible(next==0||next==10);expressionPage.setVisible(next==0||next==10);voiceSoundPage.setToggleState(next==0,juce::dontSendNotification);expressionPage.setToggleState(next==10,juce::dontSendNotification);
-  for(int i=0;i<8;++i){auto&k=knobs[std::size_t(i)];const auto&c=controls()[std::size_t(i)];k.attachment.reset();k.slider.setVisible(next!=9&&next!=11&&next!=23);k.label.setVisible(next!=9&&next!=11&&next!=23);k.label.setText(c.name,juce::dontSendNotification);k.slider.setName(c.name);k.slider.setTooltip(c.help);
+  for(int i=0;i<8;++i){auto&k=knobs[std::size_t(i)];const auto&c=controls()[std::size_t(i)];k.attachment.reset();k.slider.setVisible(next!=9&&next!=11&&next!=23&&next!=26);k.label.setVisible(next!=9&&next!=11&&next!=23&&next!=26);k.label.setText(c.name,juce::dontSendNotification);k.slider.setName(c.name);k.slider.setTooltip(c.help);
    k.slider.setComponentID(processor.editId(c.id));k.attachment=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.state,processor.editId(c.id),k.slider);
    k.slider.setDoubleClickReturnValue(true,processor.state.getParameter(processor.editId(c.id))->convertFrom0to1(processor.state.getParameter(processor.editId(c.id))->getDefaultValue()));
   }binding=false;refreshProfileState();select(pageIndex>=5?0:isEnvelope?1:isMotion?0:2);
@@ -317,7 +323,7 @@ class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer 
    k.slider.setTooltip(inactive?((id=="filterModEnvProfile"||id=="filterModLfoProfile")?"Profile routes need CLASSIC family or MODERN enabled. Resonance routes work in all families.":id=="modernBandwidth"?"Enable MODERN. Select a profile below LP2 or turn on EXTENDED LP BW.":id=="modernProfile"?"Enable MODERN to edit its profile.":id=="filterFamily"?"Turn MODERN OFF to use FAMILIES.":id=="profile"?"Turn MODERN OFF and select CLASSIC to edit profile.":(id=="lfoRate"||id=="lfo2Rate"||id=="lfo3Rate"||id=="lfo4Rate")?"TEMPO SYNC uses DIVISION instead of FREE RATE.":"Enable TEMPO SYNC to use DIVISION."):c.help);
   }
  }
- void timerCallback()override{meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();repaint();}
+ void timerCallback()override{meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();if(motionLanePanel.isVisible())motionLanePanel.refresh();repaint();}
  void filterGraph(juce::Graphics&g,juce::Rectangle<float> area){
   const double q=value("resonance"),p=value("profile");juce::Path curve;
   g.setColour(juce::Colour(0xff263b38));for(int i=0;i<=4;++i){float x=area.getX()+area.getWidth()*i/4;g.drawVerticalLine(int(x),area.getY(),area.getBottom());}for(int i=0;i<=3;++i){float y=area.getY()+area.getHeight()*i/3;g.drawHorizontalLine(int(y),area.getX(),area.getRight());}
@@ -395,9 +401,12 @@ class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer 
   g.drawText(juce::String(tempo,1)+" BPM / "+(processor.arpHasHostTempo.load()?"HOST":"INTERNAL")+" / "+(enabled?"HOLD NOTES TO PLAY":"ARP OFF"),int(area.getX()),int(area.getBottom()-16),int(area.getWidth()),18,juce::Justification::centredLeft);
  }
 public:
- explicit Surface(MemoryLabProcessor&p):processor(p),dicePanel(p),presetPanel(p),partPanel(p),keys(p.keyboard,juce::MidiKeyboardComponent::horizontalKeyboard){
+ explicit Surface(MemoryLabProcessor&p):processor(p),dicePanel(p),presetPanel(p),partPanel(p),motionLanePanel(p),keys(p.keyboard,juce::MidiKeyboardComponent::horizontalKeyboard){
   setLookAndFeel(&look);setSize(1040,740);
-  addAndMakeVisible(partPanel);addAndMakeVisible(partsPage);partsPage.setComponentID("partsPage");partsPage.onClick=[this]{page(23);};partPanel.onSelect=[this]{outputAttachment.reset();phaseAttachment.reset();outputAttachment=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.state,processor.editId("volume"),output);phaseAttachment=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.state,processor.editId("phaseReset"),phase);page(0);};
+  addAndMakeVisible(partPanel);addAndMakeVisible(partsPage);partsPage.setComponentID("partsPage");partsPage.onClick=[this]{page(23);};partPanel.onSelect=[this]{outputAttachment.reset();phaseAttachment.reset();outputAttachment=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.state,processor.editId("volume"),output);phaseAttachment=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.state,processor.editId("phaseReset"),phase);page(pageIndex==26?26:0);};
+  addChildComponent(motionLanePanel);addChildComponent(motionLanePage);
+  motionLanePage.setComponentID("motionLanePage");motionLanePage.onClick=[this]{page(26);};
+  motionLanePanel.onSelect=partPanel.onSelect;
   addAndMakeVisible(presetPanel);addAndMakeVisible(presetPage);presetPage.setComponentID("presetPage");presetPage.setTooltip("Browse original starting sounds; explicit load and one-step undo.");presetPage.onClick=[this]{page(11);};addAndMakeVisible(dicePanel);addAndMakeVisible(dicePage);dicePage.setComponentID("dicePage");dicePage.setTooltip("Generate patches with section locks and one-roll undo.");dicePage.onClick=[this]{page(9);};
   addAndMakeVisible(savePatch);addAndMakeVisible(loadPatch);savePatch.setComponentID("savePatch");loadPatch.setComponentID("loadPatch");
   addAndMakeVisible(initPatch);initPatch.setComponentID("initPatch");initPatch.setTooltip("Restore factory sound controls, including output and drive defaults. Replaces current edits; save first to keep them. Play new notes afterwards. Does not change the patch folder.");initPatch.onClick=[this]{memorylab::patch::initialise(processor);processor.editingPart=0;if(partPanel.onSelect)partPanel.onSelect();};
@@ -425,6 +434,7 @@ public:
  void resized()override{
   savePatch.setBounds(912,25,47,32);loadPatch.setBounds(965,25,47,32);
   initPatch.setBounds(864,25,42,32);dicePage.setBounds(912,526,100,30);presetPage.setBounds(912,562,100,26);presetPanel.setBounds(28,82,866,426);dicePanel.setBounds(28,82,866,426);partPanel.setBounds(28,82,866,426);partsPage.setBounds(218,526,72,30);
+  motionLanePanel.setBounds(28,82,866,426);motionLanePage.setBounds(300,526,100,30);
   voicePage.setBounds(340,25,68,32);oscPage.setBounds(414,25,52,32);motionPage.setBounds(472,25,70,32);envelopePage.setBounds(548,25,94,32);familyPage.setBounds(648,25,70,32);arpPage.setBounds(724,25,52,32);drivePage.setBounds(782,25,76,32);ampPage.setBounds(300,526,130,30);filterPage.setBounds(440,526,130,30);
   extendedLowPass.setBounds(727,526,165,30);filterModRoutesPage.setBounds(580,526,130,30);filterFamiliesPage.setBounds(300,526,130,30);modernFilterPage.setBounds(440,526,130,30);
   oscTuningPage.setBounds(300,526,130,30);oscMixPage.setBounds(440,526,130,30);osc1PwmPage.setBounds(580,526,130,30);
@@ -437,7 +447,7 @@ public:
  }
  void paint(juce::Graphics&g)override{
   g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
-  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.31a1 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
+  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.32a1 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
   g.setColour(panel);g.fillRoundedRectangle(28,82,866,236,12);g.fillRoundedRectangle(912,82,100,426,12);
   g.setColour(juce::Colour(0xff090f10));g.fillRoundedRectangle(40,94,842,212,7);
   const auto&c=controls()[std::size_t(selected)];g.setColour(isMotion?amber:mint);g.setFont(juce::Font(juce::FontOptions(14.f)));g.drawText(c.name,60,110,285,26,juce::Justification::centredLeft);

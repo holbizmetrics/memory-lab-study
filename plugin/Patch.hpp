@@ -5,14 +5,16 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=27;
+inline constexpr int schemaVersion=28;
 // Explicit user action on the message thread; never reset on editor creation.
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
- processor.updateHostDisplay();
+ for(auto& lane:processor.motionLanes)lane=0;
+ processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 inline juce::String encode(MemoryLabProcessor& processor){
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",schemaVersion);
+ processor.writeMotionLanes(root);
  for(auto* base:processor.getParameters())if(auto* p=dynamic_cast<juce::RangedAudioParameter*>(base)){
   auto* entry=root.createNewChildElement("PARAM");entry->setAttribute("id",p->paramID);
   entry->setAttribute("value",double(p->convertFrom0to1(p->getValue())));
@@ -24,12 +26,17 @@ inline juce::String encode(MemoryLabProcessor& processor){
 // message-thread action; it is deliberately separate from host state migration.
 inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text){
  auto root=juce::parseXML(text);
- if(!root||!root->hasTagName("MemoryLabPatch")||(root->getStringAttribute("schemaVersion")!="1"&&root->getStringAttribute("schemaVersion")!="2"&&root->getStringAttribute("schemaVersion")!="3"&&root->getStringAttribute("schemaVersion")!="4"&&root->getStringAttribute("schemaVersion")!="5"&&root->getStringAttribute("schemaVersion")!="6"&&root->getStringAttribute("schemaVersion")!="7"&&root->getStringAttribute("schemaVersion")!="8"&&root->getStringAttribute("schemaVersion")!="9"&&root->getStringAttribute("schemaVersion")!="10"&&root->getStringAttribute("schemaVersion")!="11"&&root->getStringAttribute("schemaVersion")!="12"&&root->getStringAttribute("schemaVersion")!="13"&&root->getStringAttribute("schemaVersion")!="14"&&root->getStringAttribute("schemaVersion")!="15"&&root->getStringAttribute("schemaVersion")!="16"&&root->getStringAttribute("schemaVersion")!="17"&&root->getStringAttribute("schemaVersion")!="18"&&root->getStringAttribute("schemaVersion")!="19"&&root->getStringAttribute("schemaVersion")!="20"&&root->getStringAttribute("schemaVersion")!="21"&&root->getStringAttribute("schemaVersion")!="22"&&root->getStringAttribute("schemaVersion")!="23"&&root->getStringAttribute("schemaVersion")!="24"&&root->getStringAttribute("schemaVersion")!="25"&&root->getStringAttribute("schemaVersion")!="26"&&root->getStringAttribute("schemaVersion")!=juce::String(schemaVersion)))
+ const auto version=root?root->getIntAttribute("schemaVersion"):0;
+ if(!root||!root->hasTagName("MemoryLabPatch")||version<1||version>schemaVersion||
+    root->getStringAttribute("schemaVersion")!=juce::String(version))
   return juce::Result::fail("This is not a supported Memory Lab patch.");
  const bool legacy=root->getStringAttribute("schemaVersion")=="1";
  const bool oldOscillators=legacy||root->getStringAttribute("schemaVersion")=="2";
  const bool oldNoise=oldOscillators||root->getStringAttribute("schemaVersion")=="3";
- const bool oldExtended=root->getStringAttribute("schemaVersion")!=juce::String(schemaVersion);
+ std::array<std::uint64_t,4> lanes{};
+ if(version==schemaVersion&&!MemoryLabProcessor::readMotionLanes(*root,lanes))
+  return juce::Result::fail("The patch contains an invalid motion lane.");
+ const bool oldExtended=version<27;
  const bool oldLfoFade=oldExtended&&root->getStringAttribute("schemaVersion")!="26";
  const bool oldMpeTimbre=oldLfoFade&&root->getStringAttribute("schemaVersion")!="25";
  const bool oldMpePressure=oldMpeTimbre&&root->getStringAttribute("schemaVersion")!="24";
@@ -102,7 +109,8 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  if(values.size()!=std::size_t(processor.getParameters().size()))
   return juce::Result::fail("The patch does not contain every control.");
  for(const auto& value:values){auto* p=value.first;p->beginChangeGesture();p->setValueNotifyingHost(value.second);p->endChangeGesture();}
- processor.updateHostDisplay();
+ for(int part=0;part<4;++part)processor.motionLanes[part]=lanes[part];
+ processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
  return juce::Result::ok();
 }
 
