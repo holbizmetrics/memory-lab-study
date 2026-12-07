@@ -12,8 +12,6 @@ class PartPanel final:public juce::Component {
  std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>modeAttachment;
  std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>splitAttachment;
  std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>,4>channelAttachments;
- int allocation()const{return int(std::round(processor.state.getRawParameterValue("partMode")->load()));}
- static int reservedVoices(int allocationMode,int part){return allocationMode==0?(part==0?8:0):allocationMode==3?2:part<2?4:0;}
 public:
  std::function<void()> onSelect;
  explicit PartPanel(MemoryLabProcessor&p):processor(p){
@@ -54,11 +52,11 @@ public:
   }
  }
  void refresh(){
-  const int allocationMode=allocation();
+  const int allocationMode=processor.partAllocation();
   split.setEnabled(allocationMode==2);split.setAlpha(allocationMode==2?1.f:.35f);
   const auto muteMask=processor.mutedParts.load(),soloMask=processor.soloedParts.load();
   for(int p=0;p<4;++p){
-   const bool active=reservedVoices(allocationMode,p)>0;
+   const bool active=MemoryLabProcessor::reservedPartVoices(allocationMode,p)>0;
    edit[p].setToggleState(processor.editingPart.load()==p,juce::dontSendNotification);
    mute[p].setEnabled(active);solo[p].setEnabled(active);
    mute[p].setToggleState(active&&(muteMask&(1u<<p)),juce::dontSendNotification);
@@ -77,9 +75,9 @@ public:
  void paint(juce::Graphics&g)override{
   g.fillAll(juce::Colour(0xff101819));g.setColour(juce::Colour(0xffe5eee8));g.setFont(juce::Font(juce::FontOptions(23.f,juce::Font::bold)));g.drawText("PARTS / EIGHT VOICES TOTAL",32,8,760,38,juce::Justification::centredLeft);
   g.setColour(juce::Colour(0xff91a9a1));g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("ALLOCATION",32,48,260,20,juce::Justification::centredLeft);g.drawText("SPLIT / MIDI NOTE NUMBER",335,48,330,20,juce::Justification::centredLeft);g.drawText("EDIT SOUND",32,121,145,22,juce::Justification::centredLeft);g.drawText("COPY SOUND",194,121,125,22,juce::Justification::centredLeft);g.drawText("MIDI INPUT",336,121,133,22,juce::Justification::centredLeft);g.drawText("VOICE RESERVATION / ZONE",623,121,220,22,juce::Justification::centredLeft);
-  const int m=allocation(),n=int(std::round(processor.state.getRawParameterValue("splitNote")->load()));
+  const int m=processor.partAllocation(),n=int(std::round(processor.state.getRawParameterValue("splitNote")->load()));
   for(int p=0;p<4;++p){
-   const int count=reservedVoices(m,p);
+   const int count=MemoryLabProcessor::reservedPartVoices(m,p);
    const auto zone=m==2&&p<2?(p==0?"MIDI 0-"+juce::String(n-1):"MIDI "+juce::String(n)+"-127"):juce::String("Full keyboard");
    g.setColour(count?juce::Colour(0xffb9e7cb):juce::Colour(0xff657b75));g.drawText(count?juce::String(count)+" voices / "+zone:"Inactive in this allocation",623,150+p*44,220,32,juce::Justification::centredLeft);
   }

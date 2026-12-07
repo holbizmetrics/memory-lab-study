@@ -38,6 +38,12 @@ public:
  void setMotionLane(int part,const memorylab::MotionLane& lane);
  void writeMotionLanes(juce::XmlElement&,int skipPart=-1)const;
  static bool readMotionLanes(const juce::XmlElement&,std::array<std::uint64_t,4>&);
+ int partAllocation()const{return int(std::round(routingValues[0]->load()));}
+ static int reservedPartVoices(int allocation,int part){
+  if(allocation==0)return part==0?8:0;
+  if(allocation==3)return 2;
+  return part<2?4:0;
+ }
  static juce::String partId(int part,const juce::String&base){return part==0||base.startsWith("arp")?base:"part"+juce::String(part+1)+"__"+base;}
  juce::String editId(const juce::String&base)const{return partId(editingPart.load(),base);}
  void copyPart(int from,int to);

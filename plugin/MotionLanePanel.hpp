@@ -6,6 +6,7 @@ class MotionLanePanel final:public juce::Component {
  juce::ToggleButton enabled{"ENABLE LANE"};
  juce::ComboBox part,destination,length,trigger;
  juce::TextButton triangle{"TRIANGLE"},clear{"FLATTEN"};
+ juce::Label inactivePart;
  juce::Rectangle<float> graph{32,147,800,172};
  int previousPoint=-1,previousValue=0;
 
@@ -31,6 +32,10 @@ public:
  std::function<void()> onSelect;
  explicit MotionLanePanel(MemoryLabProcessor& owner):processor(owner){
   setComponentID("motionLanePanel");
+  addChildComponent(inactivePart);
+  inactivePart.setComponentID("motionLaneInactivePart");
+  inactivePart.setFont(juce::Font(juce::FontOptions(12.f)));
+  inactivePart.setColour(juce::Label::textColourId,juce::Colour(0xfff3ba77));
   addAndMakeVisible(enabled);enabled.setComponentID("motionLaneEnabled");
   enabled.onClick=[this]{auto next=lane();next.enabled=enabled.getToggleState();save(next);};
   addAndMakeVisible(part);part.setComponentID("motionLanePart");
@@ -52,8 +57,12 @@ public:
  }
  void refresh(){
   const auto current=lane();
+  const int selected=selectedPart();
+  const bool inactive=MemoryLabProcessor::reservedPartVoices(processor.partAllocation(),selected)==0;
+  inactivePart.setText("Part "+juce::String(selected+1)+" is inactive in this allocation. Choose 4-layer on Parts to hear it.",juce::dontSendNotification);
+  inactivePart.setVisible(inactive);
   enabled.setToggleState(current.enabled,juce::dontSendNotification);
-  part.setSelectedId(1+selectedPart(),juce::dontSendNotification);
+  part.setSelectedId(1+selected,juce::dontSendNotification);
   destination.setSelectedId(1+int(current.destination),juce::dontSendNotification);
   length.setSelectedId(1+current.lengthIndex,juce::dontSendNotification);
   trigger.setSelectedId(current.restartOnNote?2:1,juce::dontSendNotification);
@@ -64,6 +73,7 @@ public:
   length.setBounds(341,75,115,32);trigger.setBounds(478,75,160,32);
   enabled.setBounds(667,75,165,32);
   triangle.setBounds(32,339,116,30);clear.setBounds(158,339,116,30);
+  inactivePart.setBounds(28,368,808,20);
  }
  void mouseDown(const juce::MouseEvent& event)override{
   previousPoint=-1;
@@ -108,6 +118,6 @@ public:
   }
   const char* ranges[]{"Cutoff: +/- 2 octaves","Filter profile: +/- 0.50","Resonance: +/- 2.00 Q"};
   g.setColour(text);g.drawText(ranges[int(current.destination)],292,339,300,30,juce::Justification::centredLeft);
-  g.drawText("Uses host tempo when available, otherwise the part's LFO 1 fallback BPM.",32,384,800,24,juce::Justification::centredLeft);
+  g.drawText("Uses host tempo when available, otherwise the part's LFO 1 fallback BPM.",32,387,800,24,juce::Justification::centredLeft);
  }
 };

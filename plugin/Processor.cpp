@@ -321,10 +321,11 @@ void MemoryLabProcessor::updateRouting(){
  std::array<int,6> next{};for(int i=0;i<6;++i)next[i]=int(std::round(routingValues[i]->load()));
  if(next==previousRouting)return;
  memorylab::PartAllocator::Layout layout{};
- if(next[0]==0)layout[0].voices=8;
- else if(next[0]==1||next[0]==2){layout[0].voices=layout[1].voices=4;if(next[0]==2){layout[0].high=next[1]-1;layout[1].low=next[1];}}
- else for(auto&p:layout)p.voices=2;
- for(int p=0;p<4;++p)layout[p].channel=next[p+2]-1;
+ for(int p=0;p<4;++p){
+  layout[p].voices=reservedPartVoices(next[0],p);
+  layout[p].channel=next[p+2]-1;
+ }
+ if(next[0]==2){layout[0].high=next[1]-1;layout[1].low=next[1];}
  if(synth.configure(layout)){
   previousRouting=next;
   arp.reset();

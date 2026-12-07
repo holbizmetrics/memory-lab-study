@@ -46,6 +46,12 @@ void motionLaneChecks(){
  auto* parts=dynamic_cast<juce::ComboBox*>(find(*editor,"motionLanePart"));
  check(parts&&parts->isVisible(),"motion sequence editor missing");
  parts->setSelectedId(3,juce::sendNotificationSync);
+ auto* inactive=dynamic_cast<juce::Label*>(find(*editor,"motionLaneInactivePart"));
+ check(inactive&&!inactive->isVisible(),"four-layer part was marked inactive");
+ set(*active,"partMode",1);click("partsPage");click("motionLanePage");
+ check(inactive->isVisible()&&inactive->getText().startsWith("Part 3 is inactive"),"two-layer mode did not explain the inactive part");
+ set(*active,"partMode",3);click("partsPage");click("motionLanePage");
+ check(!inactive->isVisible(),"inactive part message survived the return to four layers");
  click("motionLaneTriangle");
  check(active->editingPart.load()==2&&active->motionLanes[2].load()!=0&&active->motionLanes[1].load()==lane.encode(),"motion editor changed the wrong part");
  click("motionLaneFlatten");
