@@ -25,6 +25,7 @@ inline juce::String encode(MemoryLabProcessor&p,int index){
  if(index<0||index>=int(bank().size()))return {};
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",patch::schemaVersion);
  p.writeMotionLanes(root,p.editingPart.load());
+ p.writePartPlayback(root);
  for(auto*base:p.getParameters())if(auto*parameter=dynamic_cast<juce::RangedAudioParameter*>(base)){
   const auto&id=parameter->paramID;const int part=p.editingPart.load();
   const auto prefix=part==0?juce::String{}:"part"+juce::String(part+1)+"__";

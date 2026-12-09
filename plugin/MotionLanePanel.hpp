@@ -59,8 +59,11 @@ public:
   const auto current=lane();
   const int selected=selectedPart();
   const bool inactive=MemoryLabProcessor::reservedPartVoices(processor.partAllocation(),selected)==0;
-  inactivePart.setText("Part "+juce::String(selected+1)+" is inactive in this allocation. Choose 4-layer on Parts to hear it.",juce::dontSendNotification);
-  inactivePart.setVisible(inactive);
+  const bool playOff=(processor.disabledParts.load()&(1u<<selected))!=0;
+  const auto name="Part "+juce::String(selected+1);
+  inactivePart.setText(inactive?name+" is inactive in this allocation. Choose 4-layer on Parts to hear it.":
+                      name+" has Play switched off. Check Play on Parts to hear it.",juce::dontSendNotification);
+  inactivePart.setVisible(inactive||playOff);
   enabled.setToggleState(current.enabled,juce::dontSendNotification);
   part.setSelectedId(1+selected,juce::dontSendNotification);
   destination.setSelectedId(1+int(current.destination),juce::dontSendNotification);

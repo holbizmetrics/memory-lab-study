@@ -5,16 +5,18 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=28;
+inline constexpr int schemaVersion=29;
 // Explicit user action on the message thread; never reset on editor creation.
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
  for(auto& lane:processor.motionLanes)lane=0;
+ processor.disabledParts=0;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 inline juce::String encode(MemoryLabProcessor& processor){
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",schemaVersion);
  processor.writeMotionLanes(root);
+ processor.writePartPlayback(root);
  for(auto* base:processor.getParameters())if(auto* p=dynamic_cast<juce::RangedAudioParameter*>(base)){
   auto* entry=root.createNewChildElement("PARAM");entry->setAttribute("id",p->paramID);
   entry->setAttribute("value",double(p->convertFrom0to1(p->getValue())));
@@ -34,8 +36,11 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  const bool oldOscillators=legacy||root->getStringAttribute("schemaVersion")=="2";
  const bool oldNoise=oldOscillators||root->getStringAttribute("schemaVersion")=="3";
  std::array<std::uint64_t,4> lanes{};
- if(version==schemaVersion&&!MemoryLabProcessor::readMotionLanes(*root,lanes))
+ if(version>=28&&!MemoryLabProcessor::readMotionLanes(*root,lanes))
   return juce::Result::fail("The patch contains an invalid motion lane.");
+ unsigned disabled=0;
+ if(version>=29&&!MemoryLabProcessor::readPartPlayback(*root,disabled))
+  return juce::Result::fail("The patch contains an invalid part playback selection.");
  const bool oldExtended=version<27;
  const bool oldLfoFade=oldExtended&&root->getStringAttribute("schemaVersion")!="26";
  const bool oldMpeTimbre=oldLfoFade&&root->getStringAttribute("schemaVersion")!="25";
@@ -110,6 +115,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
   return juce::Result::fail("The patch does not contain every control.");
  for(const auto& value:values){auto* p=value.first;p->beginChangeGesture();p->setValueNotifyingHost(value.second);p->endChangeGesture();}
  for(int part=0;part<4;++part)processor.motionLanes[part]=lanes[part];
+ processor.disabledParts=disabled;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
  return juce::Result::ok();
 }

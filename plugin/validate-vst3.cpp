@@ -16,7 +16,7 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
-  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=28,"capture expects schema 4 through 28 patch");
+  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=29,"capture expects schema 4 through 29 patch");
   juce::MemoryBlock state;p->getStateInformation(state);auto outer=juce::AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()));check(bool(outer),"capture host state XML");
   auto* component=outer->getChildByName("IComponent");check(component!=nullptr,"capture VST3 component state");
   juce::MemoryBlock componentState;check(componentState.fromBase64Encoding(component->getAllSubText()),"capture component decode");
@@ -31,12 +31,16 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
    check(found,"capture unknown patch ID");
   }
   check(applied==patchCount,"capture incomplete patch");
-  if(schema==28)for(int part=1;part<=4;++part){
+  if(schema>=28)for(int part=1;part<=4;++part){
    const auto key="motionLane"+juce::String(part);
    if(patch->hasAttribute(key)){
     check(xml->getIntAttribute("version")>=30,"capture needs a module that supports motion lanes");
     xml->setAttribute(key,patch->getStringAttribute(key));
    }
+  }
+  if(schema>=29&&patch->hasAttribute("disabledParts")){
+   check(xml->getIntAttribute("version")>=31,"capture needs a module that supports saved Play");
+   xml->setAttribute("disabledParts",patch->getStringAttribute("disabledParts"));
   }
   if(mode=="clean")for(auto*entry:xml->getChildIterator()){const auto id=entry->getStringAttribute("id");if(id=="drive"||id=="depth"||id=="voiceDrive")entry->setAttribute("value",0.);}
   juce::AudioProcessor::copyXmlToBinary(*xml,componentState);component->deleteAllTextElements();component->addTextElement(componentState.toBase64Encoding());
@@ -45,10 +49,11 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   auto* restoredComponent=restoredOuter->getChildByName("IComponent");check(restoredComponent!=nullptr,"capture restored component");
   check(componentState.fromBase64Encoding(restoredComponent->getAllSubText()),"capture restored decode");
   auto actual=juce::AudioProcessor::getXmlFromBinary(componentState.getData(),int(componentState.getSize()));check(bool(actual),"capture restored processor state");
-  if(schema==28)for(int part=1;part<=4;++part){
+  if(schema>=28)for(int part=1;part<=4;++part){
    const auto key="motionLane"+juce::String(part);
    check(xml->getStringAttribute(key)==actual->getStringAttribute(key),"capture motion lane mismatch");
   }
+  if(schema>=29)check(xml->getStringAttribute("disabledParts")==actual->getStringAttribute("disabledParts"),"capture saved Play mismatch");
   for(auto*want:xml->getChildIterator()){bool matched=false;for(auto*got:actual->getChildIterator())if(got->getStringAttribute("id")==want->getStringAttribute("id")){matched=std::abs(got->getDoubleAttribute("value")-want->getDoubleAttribute("value"))<.001;break;}check(matched,"capture patch state mismatch");}
  }
  if(mode=="clean"&&!patchFile){check(setNamed("Drive",0),"capture drive missing");check(setNamed("Memory depth",0),"capture depth missing");setNamed("Voice drive (dB): zero bypasses",0);setNamed("White noise level",0);setNamed("Filter family: Classic / LP4 / BP4 / Blend",0);}

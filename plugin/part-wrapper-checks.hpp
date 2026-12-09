@@ -34,6 +34,17 @@ void partWrapperChecks(){
  juce::MemoryBlock auditionState;p->getStateInformation(auditionState);
  restored->setStateInformation(auditionState.getData(),int(auditionState.getSize()));
  check(restored->mutedParts.load()==0&&restored->soloedParts.load()==0&&patch::encode(*restored)==selection,"audition leaked into saved state");
+ click("playPart2");click("playPart4");
+ check(p->disabledParts.load()==10&&p->editingPart.load()==3,"play edited the wrong part");
+ const auto savedPlayback=patch::encode(*p);
+ check(patch::apply(*restored,savedPlayback).wasOk()&&restored->disabledParts.load()==10,"play did not survive patch recall");
+ p->getStateInformation(auditionState);
+ restored->setStateInformation(auditionState.getData(),int(auditionState.getSize()));
+ check(restored->disabledParts.load()==10&&restored->mutedParts.load()==0&&restored->soloedParts.load()==0,"play did not survive host recall independently of audition");
+ auto badPlayback=juce::parseXML(savedPlayback);badPlayback->setAttribute("disabledParts",16);
+ check(patch::apply(*restored,badPlayback->toString()).failed()&&patch::encode(*restored)==savedPlayback,"invalid playback mask changed the patch");
+ auto oldPlayback=juce::parseXML(selection);oldPlayback->setAttribute("schemaVersion",28);
+ check(patch::apply(*restored,oldPlayback->toString()).wasOk()&&restored->disabledParts.load()==0,"legacy patch left parts disabled");
  click("initPatch");check(p->editingPart.load()==0&&p->state.getRawParameterValue("partMode")->load()==0,"INIT did not reset parts/selection");
  auto factory=std::make_unique<MemoryLabProcessor>();check(patch::encode(*p)==patch::encode(*factory),"INIT not complete");
  auto isolated=std::make_unique<MemoryLabProcessor>();
@@ -67,6 +78,11 @@ void partWrapperChecks(){
  renderHeld(*reference,referenceAudio);
  check(power(isolatedAudio)>1e-8,"parts 1 and 3 together were silent");
  checkSameMix();
+ isolated->disabledParts=10;isolated->soloedParts=2;isolated->mutedParts=0;
+ renderHeld(*isolated,isolatedAudio);
+ renderHeld(*reference,referenceAudio);
+ checkSameMix();
+ check(isolated->voiceCount.load()==4,"playback selection changed voice allocation");
  double peak=0;
  for(double sr:{44100.,48000.,96000.,192000.}){
   auto play=std::make_unique<MemoryLabProcessor>();play->prepareToPlay(sr,257);

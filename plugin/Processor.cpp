@@ -298,6 +298,21 @@ void MemoryLabProcessor::setMotionLane(int part,const memorylab::MotionLane& lan
  const auto word=lane.encode();
  if(motionLanes[part].exchange(word)!=word)updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
 }
+void MemoryLabProcessor::togglePartPlayback(int part){
+ disabledParts.fetch_xor(1u<<part);
+ updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+void MemoryLabProcessor::writePartPlayback(juce::XmlElement& xml)const{
+ const auto disabled=disabledParts.load();
+ if(disabled)xml.setAttribute("disabledParts",int(disabled));
+}
+bool MemoryLabProcessor::readPartPlayback(const juce::XmlElement& xml,unsigned& disabled){
+ const auto raw=xml.getStringAttribute("disabledParts","0");
+ const int value=raw.getIntValue();
+ if(value<0||value>15||raw!=juce::String(value))return false;
+ disabled=unsigned(value);
+ return true;
+}
 void MemoryLabProcessor::writeMotionLanes(juce::XmlElement& xml,int skipPart)const{
  for(int part=0;part<4;++part){
   const auto word=motionLanes[part].load();
@@ -512,7 +527,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
   arp.reset();
  }
  updateRouting();
- synth.setAudition(mutedParts.load(),soloedParts.load());
+ synth.setAudition(mutedParts.load(),soloedParts.load(),disabledParts.load());
  const int count=audio.getNumSamples();
  auto* left=audio.getWritePointer(0);
  auto* right=audio.getNumChannels()>1?audio.getWritePointer(1):nullptr;
@@ -562,10 +577,17 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  outputPeak.store(count>0?audio.getMagnitude(0,count):0);voiceCount.store(int(synth.activeVoices()));
  events.clear();
 }
-void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){auto copy=state.copyState();copy.setProperty("version",30,nullptr);if(auto xml=copy.createXml()){writeMotionLanes(*xml);copyXmlToBinary(*xml,dest);}}
+void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
+ auto copy=state.copyState();copy.setProperty("version",31,nullptr);
+ if(auto xml=copy.createXml()){
+  writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
+ }
+}
 void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=0||size>1024*1024)return;if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType())){
  std::array<std::uint64_t,4> lanes{};
- if(!readMotionLanes(*xml,lanes))return;
+ unsigned disabled=0;
+ if(!readMotionLanes(*xml,lanes)||!readPartPlayback(*xml,disabled))return;
+ xml->removeAttribute("disabledParts");
  for(int part=0;part<4;++part)xml->removeAttribute("motionLane"+juce::String(part+1));
  auto incoming=juce::ValueTree::fromXml(*xml);
  // A missing new control in a legacy preset must take its original default,
@@ -582,5 +604,6 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  }
  state.replaceState(incoming);
  for(int part=0;part<4;++part)motionLanes[part]=lanes[part];
+ disabledParts=disabled;
 }}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new MemoryLabProcessor();}

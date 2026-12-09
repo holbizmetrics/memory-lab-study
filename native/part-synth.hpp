@@ -73,11 +73,11 @@ public:
   parts[part].setMotionLane(lane,bpm,ppq);
  }
  double motionLanePhase(int part)const{return parts[part].motionLanePhase();}
- void setAudition(unsigned muted,unsigned soloed){
+ void setAudition(unsigned muted,unsigned soloed,unsigned disabled){
   unsigned active=0;
   for(int p=0;p<4;++p)if(allocator.layout()[p].voices)active|=1u<<p;
-  const auto activeSolos=soloed&active;
-  audibleParts=activeSolos?activeSolos:~muted;
+  const auto activeSolos=soloed&active&~disabled;
+  audibleParts=activeSolos?activeSolos:~(muted|disabled);
  }
  bool setUnisonSize(int part,int size){
   if(part<0||part>3)return false;
