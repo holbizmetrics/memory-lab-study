@@ -2,6 +2,18 @@
 
 ## Agreed next order (2026-12-11)
 
+The [four-part filter experiment](native/SHARED-FILTER-STUDY.md) found less
+than 1% median time saved per 96 kHz workload. Leave the DSP unchanged.
+Whole-processor profiling and live 96 kHz checks remain open.
+
+The [first recipe prototype](recipes/README.md) works offline with four
+cutoffs, partial tweaks, preview, Apply, Undo and original-value restore.
+Next, evaluate the workflow on musical patches, then expand readable names
+and units and integrate the parser with the plugin's parameter definitions.
+Complete sound recipes and optional colour themes remain pending. The FPSDK
+form concept can reuse the examples. Its live mapping and write verification
+belong to the separate FPSDK project.
+
 Holger approved this order: finish the 0.34 clean-start update; profile demanding
 four-part performance, especially at 96 kHz; implement readable sound recipes;
 then add optional colour themes. Multi-part Dice, per-part motion sequencing,

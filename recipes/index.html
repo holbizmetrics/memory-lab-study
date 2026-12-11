@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Lab · Cutoff recipes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101819;color:#e8f1ed;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:4vh 24px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{padding-bottom:18px;border-bottom:1px solid #38504d}b,small{letter-spacing:.13em;font-size:13px;color:#bce9cf}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.045em;margin:24px 0 0}h2{font-size:20px;margin:0}
+p{color:#b4c9c3;margin:8px 0 20px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section{background:#1a2829;border-radius:16px;padding:24px;min-width:0}
+button,.open{font:inherit;font-weight:600;font-size:14px;border:1px solid #76948b;border-radius:8px;background:transparent;color:inherit;cursor:pointer;padding:10px 14px}
+button:hover,.open:hover{border-color:#bce9cf;background:#314846}button:disabled{opacity:.42;cursor:default}
+.primary,.primary:hover{background:#bce9cf;color:#102221}input{accent-color:#bce9cf}input[type=range]{width:100%;margin:14px 0 0}
+input[type=number]{background:#0c1516;color:#c4f3da;padding:6px;font:17px monospace;text-align:right;width:100px;border:1px solid #526c66;border-radius:6px}
+.control{padding:16px 0;border-bottom:1px solid #374e4a}.control:last-child{border:0}
+textarea,pre{width:100%;background:#0d1718;color:#c6f2db;border:1px solid #415652;border-radius:8px;padding:14px;font:14px/1.8 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{resize:vertical;min-height:168px;margin:18px 0 6px}pre{min-height:76px;margin:12px 0}nav{justify-content:flex-start}footer{margin:18px 0}
+#status{color:#ffc885;min-height:24px}#source{overflow-wrap:anywhere}em{font-style:normal;font-size:13px;color:#ffc885}
+@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:18px 12px}section{padding:16px}}
+</style>
+<main>
+<header><b>MEMORY LAB &nbsp; / &nbsp; SOUND RECIPES</b><button id="open">Open .mlpatch</button><input type="file" accept=".mlpatch" hidden id="file"></header>
+<h1>Four filter cutoffs</h1>
+<p id="source"></p>
+<div class="grid">
+<section><h2>Set the cutoff in Hz</h2><div id="controls"></div>
+<nav><button id="restore">Preview original</button><button id="undo">Undo apply</button></nav></section>
+<section><h2>Text recipe</h2>
+<textarea id="recipe" aria-label="Text recipe" spellcheck="false"></textarea>
+<nav><button id="copy">Copy text</button><button id="example">Try example</button><button id="reset">Discard draft</button></nav>
+<p id="status" role="status"></p>
+<small>PREVIEW &nbsp; / &nbsp; BEFORE → AFTER</small>
+<pre id="diff" aria-live="polite"></pre>
+<nav><button id="apply" class="primary">Apply to copy</button><button id="save">Download .mlpatch</button></nav>
+</section></div>
+<footer><p>Open a patch saved in Memory Lab 0.34. Paste a recipe or adjust the sliders, then apply and download a new copy. Use LOAD in Memory Lab to hear it. All edits stay in this page until download.</p></footer>
+</main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const ids=['cutoff','part2__cutoff','part3__cutoff','part4__cutoff']
+const header='Memory Lab tweak v1'
+let patch=null,original=[1450,1450,1450,1450],current=original.slice(),draft,previous=null
+let filename='',revision=0
+const valid=n=>Number.isInteger(n)&&n>=30&&n<=18000
+function format(values){
+ return [header,...values.map((v,i)=>'Part '+(i+1)+' / Cutoff = '+v+' Hz')].join('\n')
+}
+function parse(text){
+ if(text.length>4096)throw Error('Recipe exceeds 4096 characters.')
+ const lines=text.trim().split(/\r?\n/)
+ if(lines.shift()!==header)throw Error('Start with “'+header+'”.')
+ const result=current.slice(),seen=new Set()
+ lines.forEach((line,i)=>{
+  if(!line.trim())return
+  const m=/^\s*Part\s+([1-4])\s*\/\s*Cutoff\s*=\s*(\d{1,5})\s*Hz\s*$/i.exec(line)
+  if(!m)throw Error('Line '+(i+2)+' needs a setting like Part 1 / Cutoff = 900 Hz.')
+  const index=Number(m[1])-1,value=Number(m[2])
+  if(!valid(value))throw Error('Line '+(i+2)+' needs 30–18000 Hz.')
+  if(seen.has(index))throw Error('Part '+m[1]+' appears twice.')
+  seen.add(index)
+  result[index]=value
+ })
+ if(!seen.size)throw Error('Enter at least one cutoff.')
+ return result
+}
+const rows=ids.map((id,i)=>{
+ const row=document.createElement('div')
+ row.className='control'
+ row.innerHTML='<div class="row"><label for="n'+i+'">Part '+(i+1)+' &nbsp;<em></em></label><input type="number" min="30" max="18000" id="n'+i+'"></div><input type="range" aria-label="Part '+(i+1)+' cutoff" min="0" max="10000">'
+ el('controls').append(row)
+ const [number,slider]=row.querySelectorAll('input')
+ slider.oninput=()=>{
+  const values=(draft||current).slice()
+  values[i]=Math.round(30*Math.pow(600,slider.valueAsNumber/10000))
+  stage(values)
+ }
+ number.oninput=()=>{
+  const values=rows.map(r=>r.number.valueAsNumber)
+  if(values.every(valid))stage(values)
+  else invalidate('Enter a whole number from 30 to 18000 Hz.')
+ }
+ return {number,slider,tag:row.querySelector('em')}
+})
+function invalidate(reason){
+ draft=null
+ el('diff').textContent='No changes ready to apply.'
+ el('status').textContent=reason
+ for(const id of ['save','apply','copy'])el(id).disabled=true
+ for(const r of rows)r.slider.disabled=true
+}
+function preview(){
+ let values
+ try{values=parse(el('recipe').value)}catch(error){invalidate(error.message);return}
+ draft=values
+ const changes=[]
+ rows.forEach(({number,slider},i)=>{
+  const v=values[i]
+  number.value=v
+  slider.disabled=false
+  slider.value=Math.log(v/30)/Math.log(600)*10000
+  slider.setAttribute('aria-valuetext',v+' Hz')
+  if(v!==current[i])changes.push('Part '+(i+1)+'   '+current[i]+' → '+v+' Hz')
+ })
+ el('diff').textContent=changes.join('\n')||'No pending changes.'
+ el('copy').disabled=false
+ el('apply').disabled=!changes.length
+ el('save').disabled=!patch||!!changes.length
+ el('undo').disabled=!previous
+ el('status').textContent=changes.length?'Review the changes before applying.':''
+}
+function stage(values){el('recipe').value=format(values);preview()}
+el('recipe').oninput=preview
+el('apply').onclick=()=>{
+ previous=current
+ current=draft.slice()
+ stage(current)
+ el('status').textContent=patch?'Applied to the local copy. Ready to download.':'Applied to the demo only.'
+}
+el('undo').onclick=()=>{current=previous;previous=null;stage(current)}
+el('restore').onclick=()=>stage(original)
+el('reset').onclick=()=>stage(current)
+el('example').onclick=()=>stage([280,730,1800,5400])
+el('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(el('recipe').value);el('status').textContent='Copied.'}
+ catch{el('recipe').select();el('status').textContent='Press Ctrl+C to copy the selected recipe.'}
+}
+function readPatch(xml){
+ if(/<!DOCTYPE/i.test(xml))throw Error('Unsupported XML declaration.')
+ const doc=new DOMParser().parseFromString(xml.trim(),'application/xml')
+ const root=doc.documentElement
+ if(root.tagName!=='MemoryLabPatch'||root.getAttribute('schemaVersion')!=='29'||root.children.length!==530)
+  throw Error('Choose a complete schema 29 patch from Memory Lab 0.34.')
+ const params=new Map()
+ for(const node of root.children){
+  const id=node.getAttribute('id'),raw=node.getAttribute('value')
+  if(node.tagName!=='PARAM'||!id||params.has(id)||!raw?.trim()||!Number.isFinite(Number(raw)))
+   throw Error('Invalid or duplicate parameter.')
+  params.set(id,node)
+ }
+ const get=id=>Number(params.get(id)?.getAttribute('value'))
+ const values=ids.map(get),mode=get('partMode'),mask=Number(root.getAttribute('disabledParts'))
+ if(!values.every(valid)||![0,1,2,3].includes(mode)||!Number.isInteger(mask)||mask<0||mask>15)
+  throw Error('Invalid cutoff or part settings.')
+ return {doc,params,values,mode,mask,raw:ids.map(id=>params.get(id).getAttribute('value'))}
+}
+el('open').onclick=()=>el('file').click()
+el('file').onchange=async event=>{
+ const f=event.target.files[0]
+ event.target.value=''
+ if(!f)return
+ const token=++revision
+ try{
+  if(f.size>1048576)throw Error('Maximum patch size is 1 MB.')
+  const next=readPatch(await f.text())
+  if(token!==revision)return
+  if((previous||el('recipe').value!==format(current))&&!confirm('Replace this local editing session and discard its changes?'))return
+  patch=next;filename=f.name;original=next.values;current=original.slice();previous=null
+  el('source').textContent=filename+' · '+['Single','Two layers','Two-way split','Four layers'][next.mode]
+  rows.forEach((r,i)=>r.tag.textContent=i>=[1,2,2,4][next.mode]?'Inactive':next.mask&(1<<i)?'Play off':'')
+  stage(current)
+ }catch(error){if(token===revision)el('status').textContent='File unchanged. '+error.message}
+}
+el('save').onclick=()=>{
+ ids.forEach((id,i)=>patch.params.get(id).setAttribute('value',current[i]===original[i]?patch.raw[i]:String(current[i])))
+ const xml=new XMLSerializer().serializeToString(patch.doc)
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([xml],{type:'application/octet-stream'}))
+ a.download=filename.replace(/\.mlpatch$/i,'')+'-cutoffs.mlpatch'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+el('source').textContent='Demo · Open a patch to export a playable copy.'
+stage(current)
+</script>
+</html>

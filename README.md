@@ -1,5 +1,13 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
+The current instrument is [0.34 alpha.1](releases/v0.34.0-alpha.1.md).
+Fresh instances start with Shared Drive at zero. SOUNDS → Basic → Original Start
+restores the earlier driven voice.
+
+Try the [four-part cutoff recipe editor](recipes/README.md). Open the local
+HTML file in a browser, edit a saved patch and load the downloaded copy in
+Memory Lab. This offline prototype runs separately from the installed plugin.
+
 The [hardware coverage audit](RELIC-COVERAGE-AUDIT.md) and [clickable next route](roadmap/index.html)
 now identify confirmed gaps, approximations and unknowns after approved 0.20.
 
