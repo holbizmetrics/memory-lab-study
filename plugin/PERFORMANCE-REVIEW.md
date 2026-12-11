@@ -85,5 +85,8 @@ DSP or installed plugin was changed by this investigation.
 
 The subsequent [isolated filter cache study](../native/FILTER-CACHE-STUDY.md)
 preserved all tested samples exactly but regressed with fully moving coefficients.
-It was not integrated. Same-sample calculation sharing is the next candidate;
-whole-processor timing and transition equivalence remain required.
+The [follow-up study](../native/SHARED-FILTER-STUDY.md) shared the center
+tangent across filters in the four-part native engine. All 42 paired renders
+matched exactly. Median render-time savings stayed below 1% in each 96 kHz
+workload. Neither candidate was integrated. Whole-processor profiling and
+live high-rate verification remain open.
