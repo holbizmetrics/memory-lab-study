@@ -58,3 +58,27 @@ No sound-changing optimization is justified solely by comparing those numbers.
 Next useful performance work: reproduce the demanding fixture in a live 96 kHz
 project if that rate matters to use, and profile its hot paths before choosing
 an optimization. Spectral characterization remains a separate review item.
+
+## 0.34 baseline and code inspection, 2026-12-11
+
+Repeated the same 36-run fixture on the verified 0.34 binary, with no DSP
+optimization. All runs retained eight active voices and finite, non-silent audio.
+Raw observations: [0.34 timing CSV](performance-review-034.csv).
+Across repeats and buffers, all-audible median callback budget use ranged from
+20.69–31.45% at 48 kHz and 41.07–77.34% at 96 kHz. With Parts 2+4 disabled,
+the ranges were 20.62–36.64% and 41.30–69.90%. Machine load was uncontrolled;
+these are not evidence of an improvement over 0.33 or FL dropout measurements.
+
+Source inspection confirms that part audibility is applied after rendering:
+disabling PLAY does not suspend the voice/filter/modulation state. Retain this
+behavior unless a separately designed suspend/resume policy is approved.
+Every active voice advances the Classic and extended filter paths, plus Modern
+when enabled. These paths contain repeated cutoff-related transcendental
+calculations. This identifies coefficient reuse as a candidate to measure,
+not a proven hot-path attribution. Keeping filter states advancing is essential
+to preserve switching behavior; removing unused paths is not a safe shortcut.
+
+Next experiment: isolated timing of filter coefficient preparation versus state
+updates, followed by a controlled before/after candidate with identical audio,
+including moving cutoff, family changes and variable sample rates. No production
+DSP or installed plugin was changed by this investigation.

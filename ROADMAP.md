@@ -12,7 +12,9 @@ below retain their original milestones and are not a list of outstanding tasks.
 regression checks passed (218.71 seconds; UIA lifecycle excluded). Original Start
 matches the previous installed default sample-for-sample in the capture fixture.
 Fresh/INIT Shared Drive zero and saved-value recall passed technical checks.
-Holger's listening confirmation of the newly installed build remains pending.
+Holger confirmed the installed 0.34a1 in FL Studio: Shared Drive starts at zero,
+the fresh sound is clear, and Original Start restores the driven starting sound.
+The clean-start listening checkpoint is complete.
 
 ## Next route: hardware gaps after approved 0.20
 
