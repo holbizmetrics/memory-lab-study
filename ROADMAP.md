@@ -8,8 +8,9 @@ Whole-processor profiling and live 96 kHz checks remain open.
 
 The [first recipe prototype](recipes/README.md) works offline with four
 cutoffs, partial tweaks, preview, Apply, Undo and original-value restore.
-Next, evaluate the workflow on musical patches, then expand readable names
-and units and integrate the parser with the plugin's parameter definitions.
+0.35 alpha.1 brings [text tweaks](plugin/RECIPES.md) into SOUNDS with
+128 named controls per part and validation against the host parameters.
+Next, try copy, paste, preview and undo on musical patches in FL Studio.
 Complete sound recipes and optional colour themes remain pending. The FPSDK
 form concept can reuse the examples. Its live mapping and write verification
 belong to the separate FPSDK project.

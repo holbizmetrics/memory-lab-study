@@ -1,6 +1,10 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.34 alpha.1](releases/v0.34.0-alpha.1.md).
+The current instrument is [0.35 alpha.1](releases/v0.35.0-alpha.1.md).
+Open **SOUNDS → RECIPES** to [share sound settings as text](plugin/RECIPES.md).
+Copy a part, edit a few lines and preview changes across up to four parts
+before applying them. Undo restores the last recipe edit.
+
 Fresh instances start with Shared Drive at zero. SOUNDS → Basic → Original Start
 restores the earlier driven voice.
 

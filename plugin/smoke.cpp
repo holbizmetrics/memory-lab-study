@@ -18,6 +18,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "randomizer-checks.hpp" // Section/bypass isolation, protected controls, history and renders.
 #include "expression-checks.hpp" // Tracking ratios, independent velocity response and migration.
 #include "preset-checks.hpp"
+#include "recipe-checks.hpp"
 #include "lfo2-checks.hpp"
 #include "four-lfo-checks.hpp"
 #include "four-envelope-checks.hpp"
@@ -68,6 +69,7 @@ void arpWrapperTests(){
  std::cout<<"PASS arp wrapper: audio block parity, host BPM/internal/fallback, stop/disable cleanup, state recall and legacy bypass\n";
 }
 int main(int argc,char**argv){try{
+ if(argc==2&&std::string(argv[1])=="--recipe-test"){juce::ScopedJuceInitialiser_GUI gui;recipeChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--performance-review"){juce::ScopedJuceInitialiser_GUI gui;performanceReview();return 0;}
  if(argc==2&&std::string(argv[1])=="--filter-modulation-test"){juce::ScopedJuceInitialiser_GUI gui;filterModulationChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--oscillator-pwm-test"){juce::ScopedJuceInitialiser_GUI gui;oscillatorPwmChecks();return 0;}

@@ -1,9 +1,12 @@
 #pragma once
 #include "Presets.hpp"
 #include "PatchLocation.hpp"
+#include "RecipePanel.hpp"
 
 class PresetPanel final:public juce::Component {
  MemoryLabProcessor&processor;
+ RecipePanel recipes;
+ juce::TextButton openRecipes{"RECIPES"};
  juce::ComboBox category,sound;
  juce::TextButton load{"LOAD SOUND"},undo{"UNDO LOAD"};
  juce::ToggleButton autoLoad{"Auto-load on selection"};
@@ -19,7 +22,10 @@ class PresetPanel final:public juce::Component {
   sound.setSelectedId(selected+1,juce::dontSendNotification);repaint();
  }
 public:
- explicit PresetPanel(MemoryLabProcessor&p,const juce::File& preferenceFile={}):processor(p),preferences(preferenceFile==juce::File()?std::make_unique<memorylab::PatchLocation>():std::make_unique<memorylab::PatchLocation>(preferenceFile)),selected(p.presetSession.selected){
+ explicit PresetPanel(MemoryLabProcessor&p,const juce::File& preferenceFile={}):processor(p),recipes(p),preferences(preferenceFile==juce::File()?std::make_unique<memorylab::PatchLocation>():std::make_unique<memorylab::PatchLocation>(preferenceFile)),selected(p.presetSession.selected){
+  addAndMakeVisible(openRecipes);openRecipes.setComponentID("openRecipes");
+  addChildComponent(recipes);
+  openRecipes.onClick=[this]{recipes.setVisible(true);recipes.toFront(false);};
   setComponentID("presetPanel");
   for(auto*c:{static_cast<juce::Component*>(&category),static_cast<juce::Component*>(&sound),static_cast<juce::Component*>(&load),static_cast<juce::Component*>(&undo)})addAndMakeVisible(c);
   category.setComponentID("presetCategory");sound.setComponentID("presetSound");load.setComponentID("loadFactoryPreset");undo.setComponentID("undoFactoryPreset");
@@ -36,7 +42,7 @@ public:
   undo.onClick=[this]{if(memorylab::presets::undo(processor))status="Previous sound restored.";refresh();};refresh();
  }
  void refresh(){undo.setEnabled(memorylab::presets::canUndo(processor));repaint();}
- void resized()override{category.setBounds(40,128,175,36);sound.setBounds(235,128,570,36);autoLoad.setBounds(40,258,600,26);load.setBounds(40,292,170,42);undo.setBounds(230,292,150,42);}
+ void resized()override{recipes.setBounds(getLocalBounds());openRecipes.setBounds(640,20,165,40);category.setBounds(40,128,175,36);sound.setBounds(235,128,570,36);autoLoad.setBounds(40,258,600,26);load.setBounds(40,292,170,42);undo.setBounds(230,292,150,42);}
  void paint(juce::Graphics&g)override{
   g.setColour(panel);g.fillRoundedRectangle(getLocalBounds().toFloat(),12);
   g.setColour(white);g.setFont(juce::Font(juce::FontOptions(26.f,juce::Font::bold)));g.drawText("STARTING SOUNDS",40,22,740,36,juce::Justification::centredLeft);
