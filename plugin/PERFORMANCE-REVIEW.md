@@ -82,3 +82,8 @@ Next experiment: isolated timing of filter coefficient preparation versus state
 updates, followed by a controlled before/after candidate with identical audio,
 including moving cutoff, family changes and variable sample rates. No production
 DSP or installed plugin was changed by this investigation.
+
+The subsequent [isolated filter cache study](../native/FILTER-CACHE-STUDY.md)
+preserved all tested samples exactly but regressed with fully moving coefficients.
+It was not integrated. Same-sample calculation sharing is the next candidate;
+whole-processor timing and transition equivalence remain required.
