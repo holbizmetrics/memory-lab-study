@@ -1,5 +1,19 @@
 # Memory Lab Study roadmap
 
+## Agreed next order (2026-12-11)
+
+Holger approved this order: finish the 0.34 clean-start update; profile demanding
+four-part performance, especially at 96 kHz; implement readable sound recipes;
+then add optional colour themes. Multi-part Dice, per-part motion sequencing,
+Mute/Solo and saved Play selections are already implemented. Historical sections
+below retain their original milestones and are not a list of outstanding tasks.
+
+0.34 alpha.1 is built and installed with a verified backup of 0.33. All 29 plugin
+regression checks passed (218.71 seconds; UIA lifecycle excluded). Original Start
+matches the previous installed default sample-for-sample in the capture fixture.
+Fresh/INIT Shared Drive zero and saved-value recall passed technical checks.
+Holger's listening confirmation of the newly installed build remains pending.
+
 ## Next route: hardware gaps after approved 0.20
 
 The [2026-11-14 evidence audit](RELIC-COVERAGE-AUDIT.md) compares current code
@@ -52,6 +66,70 @@ clean playback during a longer sound-design session in FL Studio.
 Investigate any automation failures encountered in normal use.
 
 ## Workflow additions
+
+### 0.33 release-readiness review, 2026-12-09
+
+The existing plugin regression suite passed 29/29 checks in 197.02 seconds
+on the prepared 0.33 build. This run excluded the UI Automation lifecycle
+check under the parked crash-investigation policy. Actual installed-module
+validation and Holger's Play isolation/project-recall approval are recorded
+in the 0.33 release notes.
+
+Remaining verification priorities from the source and evidence review:
+
+- Motion-sequence coverage expanded on 2026-12-10. The dedicated check passed
+  72 combinations of cutoff/profile/resonance, Classic/Modern filters,
+  44.1/48/96/192 kHz and 17/127/512-sample buffers. It verifies finite audio,
+  an audible-output difference against disabled lanes, unchanged base
+  parameters, tempo changes, negative/forward/backward timeline positions,
+  stopped continuation, fallback tempo and resumed host alignment. Existing
+  note-offset restart, isolation and recall checks also passed. The first
+  test attempt had Classic Profile at its upper bound, where positive
+  modulation correctly clamps; centering the test baseline resolved it.
+  The older combined integration fixture still leaves motion lanes disabled.
+- Four-part offline timing measured on 2026-12-10: 36 runs at 48/96 kHz,
+  64/128/512 samples, eight sustained voices, four LFOs and a motion lane per
+  part, envelopes and drive. Median callback budget use was about 33–36% at
+  48 kHz and 66–72% at 96 kHz. Some 96 kHz callbacks exceeded their budget;
+  live verification/profiling is still needed before a realtime claim.
+  PLAY off for Parts 2+4 did not consistently reduce cost. See
+  [measurement method and raw results](plugin/PERFORMANCE-REVIEW.md).
+  Holger's earlier clean FL playback at 11% covers a different musical setup.
+- Isolated high-register PWM/drive characterization completed 2026-12-11:
+  36 comparisons against same-bandwidth oversampled references. Static/5 Hz
+  PWM oscillator residuals were below -99 dB in these fixtures; 12/24 dB
+  clipping produced substantially larger residuals. Reference convergence
+  and analysis controls passed. Full-patch/shared-drive and perceptual results
+  remain open; no sound changes made. See
+  [scope, limits and results](native/SPECTRAL-REVIEW-033.md).
+- Reconcile historical evidence before making release claims. Several native
+  documents describe pre-VST3 milestones. Hardware-equivalence claims still
+  require controlled reference recordings.
+
+This review found verification gaps. The passing regression suite does not
+resolve these broader performance and spectral questions.
+
+### Completed 0.33 saved Play selections
+
+Subsequent 0.34 preparation: Holger requested a clean initial impression, with
+Shared Drive zero on fresh instances and INIT. Preserve the old starting sound
+as Original Start in SOUNDS, and preserve existing saved values and DSP behavior.
+Build/validation status is tracked in the 0.34 release notes.
+
+Holger's 2026-12-11 full-patch high-register Voice Drive listening check was
+positive: the distortion was not unpleasant and he liked it. Keep the present
+drive character; optional anti-aliasing remains future exploration, not a default
+sound change or a measured perceptual necessity.
+
+The Parts page saves each part's Play selection with the patch and project.
+On 2026-12-09, Holger rolled all four parts with Dice and confirmed by ear
+that Parts 1 and 3 sounded distinct individually and blended together,
+with Parts 2 and 4 excluded. He saved the FL project, opened another
+project, and reloaded the saved project. The selections and sound returned
+correctly. This completes the FL listening and project-recall check.
+Standalone patch-file recall has technical validation only for this milestone.
+
+[0.33 alpha.1 release notes](releases/v0.33.0-alpha.1.md)
 
 ### 0.32 Per-part motion sequencing
 

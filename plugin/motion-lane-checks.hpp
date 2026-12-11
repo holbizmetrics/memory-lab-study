@@ -1,5 +1,76 @@
 #pragma once
 
+void motionLaneRangeChecks(){
+ using namespace memorylab;
+ struct Clock:juce::AudioPlayHead {
+  double bpm=120,ppq=0;
+  bool playing=true,tempo=true;
+  juce::Optional<PositionInfo> getPosition()const override{
+   PositionInfo position;
+   if(tempo)position.setBpm(bpm);
+   position.setPpqPosition(ppq);position.setIsPlaying(playing);
+   return position;
+  }
+ } host;
+ int contexts=0;
+ for(double sr:{44100.,48000.,96000.,192000.})
+ for(int block:{17,127,512})
+ for(auto destination:{MotionDestination::cutoff,MotionDestination::profile,MotionDestination::resonance})
+ for(bool modern:{false,true}){
+  host=Clock{};
+  auto active=std::make_unique<MemoryLabProcessor>();
+  auto reference=std::make_unique<MemoryLabProcessor>();
+  for(auto* p:{active.get(),reference.get()}){
+   p->setPlayHead(&host);p->prepareToPlay(sr,block);
+   set(*p,"partMode",3);set(*p,"part2__cutoff",700);
+   set(*p,"part2__profile",.5f);
+   set(*p,"part2__modernEnabled",modern?1.f:0.f);
+   set(*p,"part2__lfoBpm",90);
+   p->disabledParts=13; // Hear only part 2 while all four parts keep running.
+  }
+  MotionLane lane;lane.enabled=true;lane.destination=destination;
+  lane.points={-63,-32,0,32,63,32,0,-32};
+  active->setMotionLane(1,lane);
+  juce::AudioBuffer<float> a(2,block),b(2,block);
+  juce::MidiBuffer ma,mb;
+  ma.addEvent(juce::MidiMessage::noteOn(1,60,(juce::uint8)100),0);mb=ma;
+  double difference=0,energy=0;
+  for(int frame=0;frame<4096;frame+=block){
+   host.ppq=2+frame*2/sr;
+   active->processBlock(a,ma);reference->processBlock(b,mb);
+   for(int ch=0;ch<2;++ch)for(int i=0;i<block;++i){
+    const double x=a.getSample(ch,i),y=b.getSample(ch,i);
+    check(std::isfinite(x)&&std::isfinite(y),"motion destination produced nonfinite audio");
+    difference+=std::abs(x-y);energy+=x*x;
+   }
+  }
+  if(energy<=1e-8||difference<=1e-8)
+   std::cerr<<"motion context sr="<<sr<<" block="<<block<<" destination="<<int(destination)<<" modern="<<modern<<" energy="<<energy<<" difference="<<difference<<"\n";
+  check(energy>1e-8&&difference>1e-8,"motion destination did not affect active part");
+  auto phase=[&]{return double(active->motionPositions[1].load());};
+  auto verifyPhase=[&](double expected){
+   expected-=std::floor(expected);
+   check(std::abs(phase()-expected)<2e-6,"motion transport or tempo phase mismatch");
+  };
+  host.ppq=-1;host.bpm=180;
+  active->processBlock(a,ma);verifyPhase(.75+block*180/(60*sr*4));
+  host.ppq=17.5;host.bpm=60;
+  active->processBlock(a,ma);verifyPhase(.375+block*60/(60*sr*4));
+  host.playing=false;
+  double before=phase();active->processBlock(a,ma);
+  verifyPhase(before+block*60/(60*sr*4));
+  host.tempo=false;
+  before=phase();active->processBlock(a,ma);
+  verifyPhase(before+block*90/(60*sr*4));
+  host.playing=true;host.tempo=true;host.bpm=120;host.ppq=0;
+  active->processBlock(a,ma);verifyPhase(block*120/(60*sr*4));
+  for(const char* id:{"part2__cutoff","part2__profile","part2__modernProfile","part2__resonance"})
+   check(active->state.getRawParameterValue(id)->load()==reference->state.getRawParameterValue(id)->load(),"motion changed base parameter");
+  ++contexts;
+ }
+ std::cout<<"PASS motion range: "<<contexts<<" rate/block/destination/filter contexts, Play isolation, finite audio, tempo changes, negative/backward/forward transport, stopped continuation and fallback\n";
+}
+
 void motionLaneChecks(){
  using namespace memorylab;
  struct PlayHead:juce::AudioPlayHead {
@@ -85,5 +156,6 @@ void motionLaneChecks(){
  check(active->motionPositions[1].load()<0,"restart lane moved before the note");
  process(128);
  check(std::abs(active->motionPositions[1].load()-384./96000)<1e-6,"restart did not follow the MIDI sample position");
+ motionLaneRangeChecks();
  std::cout<<"PASS motion sequence: host PPQ, sample-offset restart, edit and audio isolation, patch/project recall and migration\n";
 }

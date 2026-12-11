@@ -151,6 +151,12 @@ practical DSP question. It does not modify the PCLA engine or the companion's fi
 
 ## Current native and plug-in milestone
 
+The 0.34 alpha.1 change makes fresh instances and INIT start with Shared Drive
+at zero. **SOUNDS > Basic > Original Start** retains the former driven starting
+voice. Saved patches and projects retain their settings. See the
+[0.34 release notes](releases/v0.34.0-alpha.1.md) for validation status.
+The milestone entries below retain the project's development history.
+
 The [project website](https://holbizmetrics.github.io/memory-lab-study/) includes
 editor screenshots and a listening comparison. Its source lives in `docs/`;
 hosting setup and verification limits are recorded in [the site notes](docs/README.md).

@@ -2,6 +2,8 @@
 #include "Presets.hpp"
 void presetChecks(){
  auto p=std::make_unique<MemoryLabProcessor>();
+ for(int part=0;part<4;++part)
+  check(p->state.getRawParameterValue(MemoryLabProcessor::partId(part,"drive"))->load()==0,"fresh part drive not bypassed");
  set(*p,"volume",.137f);set(*p,"voiceDrive",8);set(*p,"drive",3);set(*p,"keyTrack",.7f);set(*p,"arpOn",1);
  const auto original=memorylab::patch::encode(*p);
  check(memorylab::presets::encode(*p,-1).isEmpty()&&!memorylab::presets::load(*p,99),"invalid preset accepted");
@@ -12,7 +14,7 @@ void presetChecks(){
   check(memorylab::presets::load(*p,i),"preset failed full patch validation");
   check(p->getParameters().size()==530,"preset changed parameter count");
   check(std::abs(p->state.getRawParameterValue("volume")->load()-.137f)<1e-6,"preset changed output");
-  check(p->state.getRawParameterValue("drive")->load()==0&&p->state.getRawParameterValue("voiceDrive")->load()==0,"preset drive not bypassed");
+  check(p->state.getRawParameterValue("drive")->load()==(i==8?5.f:0.f)&&p->state.getRawParameterValue("voiceDrive")->load()==0,"preset drive differs from declared sound");
   auto fresh=std::make_unique<MemoryLabProcessor>();set(*fresh,"volume",.137f);check(memorylab::presets::load(*fresh,i),"fresh preset load");check(memorylab::patch::encode(*fresh)==memorylab::patch::encode(*p),"preset depends on previous sound");
   auto other=std::make_unique<MemoryLabProcessor>();check(memorylab::patch::apply(*other,memorylab::patch::encode(*p)).wasOk(),"preset patch roundtrip");
   check(memorylab::patch::encode(*other)==memorylab::patch::encode(*p),"preset patch values changed");
@@ -24,6 +26,13 @@ void presetChecks(){
  check(memorylab::presets::load(*p,1),"preset load");set(*p,"cutoff",1234);check(!memorylab::presets::canUndo(*p),"edited preset retained undo");
  check(memorylab::presets::load(*p,2),"preset load");memorylab::patch::initialise(*p);check(!memorylab::presets::canUndo(*p),"INIT retained preset undo");
  set(*p,"volume",0);check(memorylab::presets::load(*p,3)&&p->state.getRawParameterValue("volume")->load()==0,"preset unmuted output");memorylab::patch::initialise(*p);
+ for(int part=0;part<4;++part){
+  p->editingPart=part;check(memorylab::presets::load(*p,8),"original start part load");
+  check(p->state.getRawParameterValue(MemoryLabProcessor::partId(part,"drive"))->load()==5,"original drive missing on selected part");
+ }
+ memorylab::patch::initialise(*p);p->editingPart=0;
+ for(int part=0;part<4;++part)
+  check(p->state.getRawParameterValue(MemoryLabProcessor::partId(part,"drive"))->load()==0,"INIT left part drive enabled");
  // Browsing/category changes and page switches must not write sound parameters.
  auto editor=std::unique_ptr<juce::AudioProcessorEditor>(p->createEditor());
  auto*page=dynamic_cast<juce::Button*>(find(*editor,"presetPage"));check(page&&bool(page->onClick),"SOUNDS button missing");page->onClick();
@@ -44,5 +53,5 @@ void presetChecks(){
   }
   check(sum>1e-6,"preset render silent");synth->releaseResources();
  }
- std::cout<<"PASS starting presets: eight complete sounds, output preservation, muted/drive defaults, patch/host recall, invalid selection, one-step undo/edit invalidation, passive category browsing; 24 eight-note renders peak="<<maxPeak<<"\n";
+ std::cout<<"PASS starting presets: nine complete sounds, clean fresh/INIT, Original Start on each part, output preservation, patch/host recall, undo, passive browsing; 27 eight-note renders peak="<<maxPeak<<"\n";
 }

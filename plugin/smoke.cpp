@@ -27,6 +27,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "part-wrapper-checks.hpp"
 #include "motion-lane-checks.hpp"
 #include "integration-checks.hpp"
+#include "performance-review.hpp"
 #include "polarity-checks.hpp"
 #include "envelope-character-checks.hpp"
 #include "filter-modulation-checks.hpp"
@@ -67,6 +68,7 @@ void arpWrapperTests(){
  std::cout<<"PASS arp wrapper: audio block parity, host BPM/internal/fallback, stop/disable cleanup, state recall and legacy bypass\n";
 }
 int main(int argc,char**argv){try{
+ if(argc==2&&std::string(argv[1])=="--performance-review"){juce::ScopedJuceInitialiser_GUI gui;performanceReview();return 0;}
  if(argc==2&&std::string(argv[1])=="--filter-modulation-test"){juce::ScopedJuceInitialiser_GUI gui;filterModulationChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--oscillator-pwm-test"){juce::ScopedJuceInitialiser_GUI gui;oscillatorPwmChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--voice-path-test"){juce::ScopedJuceInitialiser_GUI gui;voicePathChecks();return 0;}
@@ -321,12 +323,15 @@ int main(int argc,char**argv){try{
   editor->setSize(832,592);snapshot("drive-compact.png");auto*oscPage=dynamic_cast<juce::Button*>(find(*editor,"oscPage"));check(oscPage&&bool(oscPage->onClick),"oscillator page missing");oscPage->onClick();snapshot("osc-compact.png");editor->setSize(1040,740);snapshot("osc.png");set(*processor,"noiseLevel",.35f);set(*processor,"sawLevel",0);set(*processor,"pulseLevel",0);snapshot("noise.png");editor->setSize(832,592);snapshot("noise-compact.png");auto*familyPage=dynamic_cast<juce::Button*>(find(*editor,"familyPage"));check(familyPage&&bool(familyPage->onClick),"family page missing");familyPage->onClick();editor->setSize(1040,740);snapshot("filter-classic.png");set(*processor,"filterFamily",1);snapshot("filter-lp4.png");set(*processor,"filterFamily",2);snapshot("filter-bp4.png");set(*processor,"filterFamily",3);snapshot("filter-blend.png");editor->setSize(832,592);snapshot("filter-compact.png");auto*modern=dynamic_cast<juce::Button*>(find(*editor,"modernFilterPage"));check(modern&&bool(modern->onClick),"modern page missing");modern->onClick();set(*processor,"modernEnabled",1);set(*processor,"modernProfile",0);set(*processor,"modernBandwidth",.25f);set(*processor,"cutoff",1800);set(*processor,"resonance",1);editor->setSize(1040,740);snapshot("modern-bp4.png");set(*processor,"modernBandwidth",4);snapshot("modern-wide.png");set(*processor,"modernProfile",1);snapshot("modern-lp4.png");editor->setSize(832,592);snapshot("modern-compact.png");set(*processor,"modernEnabled",0);
   std::cout<<"PASS: Voice/Motion/Amplitude/Filter/ARP editor pages, parameter attachments, arp keyboard audio and compact snapshots; previews "<<folder.getFullPathName()<<"\n";return 0;
  }
- auto p=std::make_unique<MemoryLabProcessor>();p->setPlayConfigDetails(0,2,48000,512);p->prepareToPlay(48000,512);
+ auto p=std::make_unique<MemoryLabProcessor>();
+ check(p->state.getRawParameterValue("drive")->load()==0,"fresh instance starts driven");
+ check(memorylab::presets::load(*p,8),"original starting sound unavailable");
+ p->setPlayConfigDetails(0,2,48000,512);p->prepareToPlay(48000,512);
  juce::AudioBuffer<float>a(2,512);juce::MidiBuffer midi;
  midi.addEvent(juce::MidiMessage::noteOn(1,60,(juce::uint8)100),127);p->processBlock(a,midi);
  check(power(a)>1e-6,"note silent");for(int i=0;i<127;++i)check(a.getSample(0,i)==0,"note started early");
  for(int i=0;i<512;++i)check(a.getSample(0,i)==a.getSample(1,i),"stereo mismatch");check(midi.isEmpty(),"MIDI leaked out");
- // Exact parity with the native default voice and corresponding sample event.
+ // Original Start must preserve the historical native default sound exactly.
  auto native=std::make_unique<memorylab::Synth>();native->prepare(48000);float reference[512]{};
  memorylab::Event note{127,memorylab::EventKind::NoteOn,60,100/127.};native->render(reference,512,&note,1);
  for(int i=0;i<512;++i)check(reference[i]==a.getSample(0,i),"wrapper default differs from native");

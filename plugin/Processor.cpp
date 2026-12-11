@@ -139,7 +139,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MemoryLabProcessor::layout()
   if(juce::String(s.id)=="lfoShape"||juce::String(s.id)=="lfo2Shape"||juce::String(s.id)=="lfo3Shape"||juce::String(s.id)=="lfo4Shape")attributes=attributes.withStringFromValueFunction([](float value,int){const char*names[]{"SINE","TRIANGLE","SAW","PULSE"};return juce::String(names[juce::jlimit(0,3,int(std::round(value)))]);}).withValueFromStringFunction([](const juce::String&text){const char*names[]{"SINE","TRIANGLE","SAW","PULSE"};for(int i=0;i<4;++i)if(text.trim().toUpperCase()==names[i])return float(i);return text.getFloatValue();});
   if(juce::String(s.id)=="filterFamily")attributes=attributes.withStringFromValueFunction([](float value,int){const char*names[]{"CLASSIC","LP4","BP4","BLEND"};return juce::String(names[juce::jlimit(0,3,int(std::round(value)))]);}).withValueFromStringFunction([](const juce::String&text){const char*names[]{"CLASSIC","LP4","BP4","BLEND"};for(int i=0;i<4;++i)if(text.trim().toUpperCase()==names[i])return float(i);return text.getFloatValue();});
   result.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{partId(part,s.id),1},part==0?juce::String(s.name):"Part "+juce::String(part+1)+" "+s.name,
-   juce::NormalisableRange<float>{s.low,s.high,s.step,s.skew},float(part>0&&(juce::String(s.id)=="drive"||juce::String(s.id)=="voiceDrive")?0:part>0&&juce::String(s.id)=="resonance"?.9:s.initial),attributes));
+   // Shared Drive starts bypassed; retain historical spec values for legacy
+   // migration and exact DSP canonicalisation of already-saved sounds.
+   juce::NormalisableRange<float>{s.low,s.high,s.step,s.skew},float(juce::String(s.id)=="drive"||(part>0&&juce::String(s.id)=="voiceDrive")?0:part>0&&juce::String(s.id)=="resonance"?.9:s.initial),attributes));
  };
  // Keep the original 35 host indices stable. New controls append after the arp.
  for(std::size_t i=0;i<28;++i)addSpec(specs[i]);

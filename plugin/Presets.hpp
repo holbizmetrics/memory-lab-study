@@ -16,6 +16,7 @@ inline const std::vector<Entry>& bank(){
   {"Noise Tap","Percussion","Noise alone through a band-pass filter and short envelope. No pitched oscillator.",{{"sawLevel",0},{"pulseLevel",0},{"noiseLevel",.18f},{"filterFamily",2},{"cutoff",2400},{"resonance",.8f},{"ampAttack",0},{"ampDecay",170},{"ampSustain",0},{"ampRelease",70},{"filterEnv",-.7f},{"fltAttack",0},{"fltDecay",140},{"fltSustain",0},{"fltRelease",70}}},
   {"Breath Swell","Texture","Noise alone with a slow opening filter. Hold notes for several seconds.",{{"sawLevel",0},{"pulseLevel",0},{"noiseLevel",.15f},{"cutoff",350},{"resonance",.65f},{"ampAttack",2200},{"ampSustain",.8f},{"ampRelease",2000},{"filterEnv",3},{"fltAttack",3500},{"fltDecay",1200},{"fltSustain",1},{"fltRelease",2000},{"filterVelocity",0}}},
   {"Clockwork Pulse","Rhythm","Hold a chord for a sixteenth-note arp and synced triangle filter movement. Uses host BPM or 130 fallback.",{{"sawLevel",.2f},{"pulseLevel",.15f},{"cutoff",900},{"resonance",.8f},{"ampAttack",2},{"ampDecay",180},{"ampSustain",.4f},{"ampRelease",100},{"filterEnv",1},{"fltAttack",0},{"fltDecay",130},{"fltSustain",0},{"lfoShape",1},{"lfoSync",1},{"lfoDivision",1},{"lfoRetrigger",0},{"filterLfo",.4f},{"arpOn",1},{"arpOctaves",2},{"arpGate",45}}}
+  ,{"Original Start","Basic","The original driven starting voice: Shared Drive 5, resonance 2.4. Output stays as set.",{{"drive",5},{"resonance",2.4f}}}
  };
  return entries;
 }
