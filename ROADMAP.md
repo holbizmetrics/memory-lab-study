@@ -1,6 +1,35 @@
 # Memory Lab Study roadmap
 
-## Agreed next order (2026-12-11)
+## Agreed next order (2026-12-12)
+
+1. **Finish the 0.35 listening check in FL Studio.** On a familiar patch,
+   copy a part and paste it back unchanged. Preview should report no changes.
+   Edit cutoff and attack, confirm that Preview stays silent, then compare
+   Apply and Undo with fresh notes. Check that a bad line blocks the whole edit.
+2. **Capture and Copy Changes.** Take an explicit reference of the supported
+   controls across all four parts. Keep it while switching pages and parts.
+   Export only the settings that still differ as a standard v1 tweak.
+   Leave the clipboard alone when nothing changed. Test by editing Parts 1
+   and 3, turning one knob back, then replaying the remaining edits on the
+   original patch. Compare all 512 supported values. Capture and copy must
+   leave the sound, PLAY selection and undo history untouched.
+3. **Relative recipes.** Keep v1 readable. Preview v2 operations such as
+   cutoff in octaves, attack in milliseconds and voice drive in dB against
+   the destination sound. Define percentage points explicitly for spread.
+   Show the resulting absolute values and reject invalid targets before Apply.
+4. **Recipe strength and comparison.** Always calculate from the same starting
+   sound. Check that 0% restores it, 100% reproduces the recipe, and repeated
+   sweeps introduce no drift. Define switching rules for discrete choices
+   and test out-of-range behaviour before offering strengths above 100%.
+5. **Optional colour themes.** Keep the current appearance as the default.
+
+Later ideas include a library of reusable transformations, level-matched
+comparisons with Freq Check and Samantha-generated recipes reviewed in the
+same preview. A difference between snapshots records the final settings.
+Determining which changes listeners hear as warmth or movement needs
+separate listening experiments across different starting sounds.
+
+## Current evidence and remaining work
 
 The [four-part filter experiment](native/SHARED-FILTER-STUDY.md) found less
 than 1% median time saved per 96 kHz workload. Leave the DSP unchanged.
@@ -10,14 +39,13 @@ The [first recipe prototype](recipes/README.md) works offline with four
 cutoffs, partial tweaks, preview, Apply, Undo and original-value restore.
 0.35 alpha.1 brings [text tweaks](plugin/RECIPES.md) into SOUNDS with
 128 named controls per part and validation against the host parameters.
-Next, try copy, paste, preview and undo on musical patches in FL Studio.
-Complete sound recipes and optional colour themes remain pending. The FPSDK
+All 30 regression checks passed and the installed VST3 passed validation.
+The default audio fixture matched 0.34 byte for byte. Full text recipes
+remain open. Use .mlpatch for complete setups in the meantime. The FPSDK
 form concept can reuse the examples. Its live mapping and write verification
 belong to the separate FPSDK project.
 
-Holger approved this order: finish the 0.34 clean-start update; profile demanding
-four-part performance, especially at 96 kHz; implement readable sound recipes;
-then add optional colour themes. Multi-part Dice, per-part motion sequencing,
+Multi-part Dice, per-part motion sequencing,
 Mute/Solo and saved Play selections are already implemented. Historical sections
 below retain their original milestones and are not a list of outstanding tasks.
 
