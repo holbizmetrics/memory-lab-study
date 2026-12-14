@@ -2,17 +2,15 @@
 
 ## Agreed next order (2026-12-12)
 
-1. **Finish the 0.35 listening check in FL Studio.** On a familiar patch,
-   copy a part and paste it back unchanged. Preview should report no changes.
-   Edit cutoff and attack, confirm that Preview stays silent, then compare
-   Apply and Undo with fresh notes. Check that a bad line blocks the whole edit.
-2. **Capture and Copy Changes.** Take an explicit reference of the supported
-   controls across all four parts. Keep it while switching pages and parts.
-   Export only the settings that still differ as a standard v1 tweak.
-   Leave the clipboard alone when nothing changed. Test by editing Parts 1
-   and 3, turning one knob back, then replaying the remaining edits on the
-   original patch. Compare all 512 supported values. Capture and copy must
-   leave the sound, PLAY selection and undo history untouched.
+1. **0.35 alpha.1 listening check completed on 2026-12-14.** Holger confirmed
+   the five-setting transformation and audible Undo in FL Studio. Part 1
+   copied back unchanged using the panel buttons. A duplicate header was
+   rejected and prompted a clearer diagnostic in alpha.2.
+2. **Capture and Copy Changes implemented in 0.35 alpha.2.** The automated
+   replay checks Parts 1 and 3 across 512 values, excludes a reverted
+   Part 2 edit and leaves output gain out. Next, verify the clipboard in FL.
+   Capture, edit, copy the differences, reload the original patch, paste,
+   preview and compare Apply with Undo.
 3. **Relative recipes.** Keep v1 readable. Preview v2 operations such as
    cutoff in octaves, attack in milliseconds and voice drive in dB against
    the destination sound. Define percentage points explicitly for spread.

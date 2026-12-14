@@ -77,14 +77,39 @@ inline String display(const Field& f,Parameter& param,float normalized){
  return f.unit.isEmpty()?s:s+" "+f.unit;
 }
 inline String path(int part,const Field& field){return "Part "+String(part+1)+" / "+field.label;}
-inline String copy(MemoryLabProcessor& p,int part){
- String text=header;
+inline bool appendPart(MemoryLabProcessor& p,int part,juce::StringArray& lines){
  for(const auto& f:fields()){
   auto* q=p.state.getParameter(MemoryLabProcessor::partId(part,f.id));
-  if(q==nullptr)return {};
-  text<<"\n"<<path(part,f)<<" = "<<display(f,*q,q->getValue());
+  if(q==nullptr)return false;
+  lines.add(path(part,f)+" = "+display(f,*q,q->getValue()));
  }
- return text;
+ return true;
+}
+inline String copy(MemoryLabProcessor& p,int part){
+ juce::StringArray lines{header};
+ if(!appendPart(p,part,lines))return {};
+ return lines.joinIntoString("\n");
+}
+inline bool snapshot(MemoryLabProcessor& p,juce::StringArray& lines){
+ for(int part=0;part<4;++part)if(!appendPart(p,part,lines))return false;
+ return true;
+}
+inline bool capture(MemoryLabProcessor& p){
+ juce::StringArray lines;
+ if(!snapshot(p,lines))return false;
+ p.recipeReference.swapWith(lines);
+ return true;
+}
+// Compare the same canonical values we export, avoiding float noise.
+template<class Write>
+int copyChanges(MemoryLabProcessor& p,Write write){
+ const auto& reference=p.recipeReference;
+ juce::StringArray current,changed{header};
+ if(reference.isEmpty()||!snapshot(p,current)||current.size()!=reference.size())return -1;
+ for(int i=0;i<current.size();++i)
+  if(current[i]!=reference[i])changed.add(current[i]);
+ if(changed.size()>1)write(changed.joinIntoString("\n"));
+ return changed.size()-1;
 }
 inline bool decode(const Field& f,Parameter& q,String input,float& normalized){
  double value=0;
@@ -129,6 +154,7 @@ struct Session {
    auto line=lines[i].trim();
    if(line.isEmpty())continue;
    const String where="Line "+String(i+1)+" - ";
+   if(line.contains(header))return where+"Repeated header. Keep one recipe header at the top.";
    if(line.length()>200||!line.containsChar('='))return where+"Expected Part 1 / Cutoff = 900 Hz";
    auto key=line.upToFirstOccurrenceOf("=",false,false).trim().replace("->","/").replace(" / ","/");
    const int part=key.substring(5,6).getIntValue()-1;

@@ -1,5 +1,34 @@
 # Sound recipes
 
+## Share just your edits
+
+1. Start with a sound you like. Open **SOUNDS → RECIPES → CAPTURE**.
+2. Turn a few knobs, switch parts or roll Dice. Return to **RECIPES**
+   and choose **COPY CHANGES**. Paste into a message or a text editor.
+3. Share the starting patch name alongside the recipe. Ask the recipient
+   to copy just the recipe, including its first line, then use the synth's
+   **PASTE → PREVIEW → APPLY** buttons. Play fresh notes and compare with **UNDO**.
+
+For example, starting from the initial sound you can send just three lines.
+
+```text
+Memory Lab tweak v1
+Part 1 / Cutoff = 600 Hz
+Part 1 / Amp / Attack = 800 ms
+```
+
+Capture remembers all four parts, including inactive ones. Copy Changes
+exports the current absolute values of supported controls that still differ.
+Turn a knob back and it drops out. With no differences the clipboard stays
+untouched. Pasting back into the sound you just copied should report
+“No changes needed.” Return to the starting sound to hear the transformation.
+
+Capture again to replace your reference. It belongs to the loaded instance,
+survives closing the editor and stays in place across patch changes. It is
+absent from saved projects and patches. Pause automation for a stable comparison.
+
+## Try a recipe
+
 Open **SOUNDS → RECIPES**. To try a slow attack with a little filter movement,
 paste these lines with **PASTE** or edit the example on the left.
 

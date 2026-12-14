@@ -31,6 +31,8 @@ public:
  juce::AudioProcessorValueTreeState state;
  memorylab::RandomizerSession randomizerSession;
  memorylab::PresetSession presetSession;
+ // Message-thread reference, local to this instance and outside saved state.
+ juce::StringArray recipeReference;
  std::atomic<int> editingPart{0}; // editor selection, not a sound/host parameter
  std::atomic<unsigned> mutedParts{0},soloedParts{0}; // temporary audition controls
  std::atomic<unsigned> disabledParts{0}; // saved playback selection
