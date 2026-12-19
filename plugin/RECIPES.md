@@ -1,5 +1,43 @@
 # Sound recipes
 
+## Apply the same idea to different sounds
+
+Paste this into **SOUNDS → RECIPES** and click **PREVIEW**. Try it first on
+Clean Foundation. Listen after **APPLY**, then compare with **UNDO**.
+
+```text
+Memory Lab tweak v2
+Part 1 / Cutoff -= 1 oct
+Part 1 / Amp / Attack += 80 ms
+Part 1 / Amp / Release *= 1.5
+```
+
+On a sound starting at 800 Hz, the cutoff becomes 400 Hz. On a brighter
+sound starting at 2000 Hz, it becomes 1000 Hz. The attack takes 80 ms
+longer and the release lasts 50% longer. Preview shows the actual values.
+Repeating Preview leaves the sound alone. Applying and then previewing
+again starts from the newly edited sound, so changes can accumulate.
+
+| v2 example | Meaning |
+|---|---|
+| `Part 1 / Cutoff += 0.5 oct` | Raise the cutoff by half an octave |
+| `Part 2 / Cutoff -= 100 Hz` | Subtract a fixed frequency |
+| `Part 2 / Voice drive += 3 dB` | Add 3 dB of drive |
+| `Part 3 / Stereo spread += 15 pp` | Add 15 percentage points, moving 0.20 to 0.35 |
+| `Part 4 / LFO 1 rate *= 0.75` | Multiply the current rate by 0.75 |
+| `Part 4 / LFO 1 shape = Triangle` | Set a fixed choice |
+
+Use an unsigned decimal after `+=`, `-=` or `*=`. Add and subtract in the
+units and steps shown by COPY PART, with `pp` required for spread and
+`oct` also available for base cutoff. Multipliers are unitless. Octave
+and multiplier results round to the nearest supported step, ties upward.
+Any result outside the range before rounding blocks the entire preview.
+Choices and switches accept only `=`. Use each target once per recipe.
+
+COPY PART and COPY CHANGES still export absolute v1 settings. To adapt
+one, change the header to v2 and edit the desired lines. Earlier versions
+of Memory Lab need v1 text.
+
 ## Share just your edits
 
 1. Start with a sound you like. Open **SOUNDS → RECIPES → CAPTURE**.

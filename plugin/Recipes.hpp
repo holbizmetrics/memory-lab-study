@@ -8,6 +8,7 @@ namespace memorylab::recipes {
 using juce::String;
 using Parameter=juce::RangedAudioParameter;
 inline constexpr auto header="Memory Lab tweak v1";
+inline constexpr auto relativeHeader="Memory Lab tweak v2";
 struct Field {
  String id,label,unit;
  juce::StringArray choices;
@@ -137,6 +138,40 @@ inline bool decode(const Field& f,Parameter& q,String input,float& normalized){
  normalized=q.convertTo0to1(float(value));
  return std::llround(q.convertFrom0to1(normalized)*1000.)==milli;
 }
+// Resolve once against the exact value guarded by Apply. Work on the
+// displayed decimal grid so JUCE normalization noise cannot shift a tie.
+inline String relative(const Field& f,Parameter& q,float before,String op,String input,float& after){
+ if(!f.choices.isEmpty())return "Use = for "+f.label+".";
+ const bool scale=op=="*";
+ const bool octave=!scale&&f.id=="cutoff"&&input.endsWithIgnoreCase("oct");
+ const bool points=!scale&&f.id=="stereoSpread";
+ const String unit=scale?String{}:octave?String("oct"):points?String("pp"):f.unit;
+ if(unit.isNotEmpty()){
+  if(!input.endsWithIgnoreCase(unit))return "Expected "+unit+" for "+f.label+".";
+  input=input.dropLastCharacters(unit.length()).trim();
+ }
+ if(input.isEmpty()||input.length()>18||!input.containsOnly("0123456789."))
+  return "Use an unsigned decimal amount for "+f.label+".";
+ const auto raw=input.toStdString();
+ double amount=0;
+ const auto end=raw.data()+raw.size();
+ const auto parsed=std::from_chars(raw.data(),end,amount,std::chars_format::fixed);
+ if(parsed.ec!=std::errc{}||parsed.ptr!=end||!std::isfinite(amount)||amount>100000)
+  return "Invalid amount for "+f.label+".";
+ const auto& range=q.getNormalisableRange();
+ const auto low=std::llround(range.start*1000.),high=std::llround(range.end*1000.);
+ const auto step=std::llround(range.interval*1000.);
+ const double base=std::round(q.convertFrom0to1(before)*1000.);
+ const double delta=op=="-"?-amount:amount;
+ const double target=scale?base*amount:octave?base*std::exp2(delta):base+delta*(points?10.:1000.);
+ if(step<=0||!std::isfinite(target)||target<low-1e-7||target>high+1e-7)
+  return f.label+" outside "+display(f,q,0)+" to "+display(f,q,1)+".";
+ const auto snapped=low+std::llround((target-low)/step)*step;
+ if(!scale&&!octave&&std::abs(target-snapped)>1e-7)return "Check step size for "+f.label+".";
+ after=q.convertTo0to1(float(snapped/1000.));
+ if(std::llround(q.convertFrom0to1(after)*1000.)!=snapped)return "Unsupported value for "+f.label+".";
+ return {};
+}
 struct Change {Parameter* parameter;float before,after;};
 struct Session {
  std::vector<Change> pending,history;
@@ -146,7 +181,8 @@ struct Session {
   cancel();
   if(text.length()>65536)return "Recipe too long (64K maximum).";
   auto lines=juce::StringArray::fromLines(text.trim());
-  if(lines[0]!=header)return "Start with Memory Lab tweak v1";
+  const bool v2=lines[0]==relativeHeader;
+  if(!v2&&lines[0]!=header)return "Start with Memory Lab tweak v1 or Memory Lab tweak v2.";
   std::vector<Change> edits;
   std::set<Parameter*> seen;
   String details;
@@ -154,9 +190,16 @@ struct Session {
    auto line=lines[i].trim();
    if(line.isEmpty())continue;
    const String where="Line "+String(i+1)+" - ";
-   if(line.contains(header))return where+"Repeated header. Keep one recipe header at the top.";
+   if(line.contains(header)||line.contains(relativeHeader))return where+"Repeated header. Keep one recipe header at the top.";
    if(line.length()>200||!line.containsChar('='))return where+"Expected Part 1 / Cutoff = 900 Hz";
    auto key=line.upToFirstOccurrenceOf("=",false,false).trim().replace("->","/").replace(" / ","/");
+   String op;
+   if(key.isNotEmpty()&&String("+-*").containsChar(key.getLastCharacter())){
+    if(!v2)return where+"Relative edits need Memory Lab tweak v2.";
+    op=key.getLastCharacters(1);
+    if(!line.contains(op+"="))return where+"Keep the operator together.";
+    key=key.dropLastCharacters(1).trim();
+   }
    const int part=key.substring(5,6).getIntValue()-1;
    if(part<0||part>3||!key.startsWithIgnoreCase("Part "+String(part+1)+"/"))return where+"Specify Part 1 through Part 4.";
    auto label=key.substring(7).trim();
@@ -172,9 +215,13 @@ struct Session {
    auto* q=p.state.getParameter(MemoryLabProcessor::partId(part,field->id));
    if(!q||!seen.insert(q).second)return where+"Missing or repeated control.";
    float after=0;
-   if(!decode(*field,*q,line.fromFirstOccurrenceOf("=",false,false).trim(),after))
+   const auto before=q->getValue();
+   const auto input=line.fromFirstOccurrenceOf("=",false,false).trim();
+   if(op.isNotEmpty()){
+    const auto error=relative(*field,*q,before,op,input,after);
+    if(error.isNotEmpty())return where+error;
+   }else if(!decode(*field,*q,input,after))
     return where+"Check "+field->label+" (e.g. "+display(*field,*q,q->getDefaultValue())+").";
-   auto before=q->getValue();
    if(display(*field,*q,before)==display(*field,*q,after))continue;
    edits.push_back({q,before,after});
    details<<path(part,*field)<<"   "<<display(*field,*q,before)<<"  ->  "<<display(*field,*q,after)<<"\n";

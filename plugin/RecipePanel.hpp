@@ -89,7 +89,7 @@ public:
   undo.setEnabled(false);apply.setEnabled(false);
  }
  void visibilityChanged()override{
-  clearPreview();status="Only named settings change. Use COPY PART for the full list of supported controls.";
+  clearPreview();status="Memory Lab tweak v2 supports relative edits. Try Part 1 / Cutoff -= 1 oct or Part 1 / Amp / Attack += 80 ms";
  }
  void resized()override{
   capture.setBounds(438,18,118,34);changes.setBounds(566,18,168,34);

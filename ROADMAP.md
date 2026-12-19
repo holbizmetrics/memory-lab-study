@@ -10,10 +10,9 @@
    replay checks Parts 1 and 3 across 512 values, excludes a reverted
    Part 2 edit and leaves output gain out. Holger confirmed on 2026-12-18
    that he already tested Capture and Copy Changes in FL Studio.
-3. **Relative recipes.** Keep v1 readable. Preview v2 operations such as
-   cutoff in octaves, attack in milliseconds and voice drive in dB against
-   the destination sound. Define percentage points explicitly for spread.
-   Show the resulting absolute values and reject invalid targets before Apply.
+3. **Relative recipes implemented in 0.35 alpha.3.** [Try the v2 example](plugin/RECIPES.md)
+   on two different starting sounds in FL Studio. Check the resolved values
+   and compare Apply with Undo. Live listening is pending.
 4. **Recipe strength and comparison.** Always calculate from the same starting
    sound. Check that 0% restores it, 100% reproduces the recipe, and repeated
    sweeps introduce no drift. Define switching rules for discrete choices

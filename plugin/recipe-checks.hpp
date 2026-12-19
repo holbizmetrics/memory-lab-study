@@ -85,5 +85,44 @@ void recipeChecks(){
  set(*p,"cutoff",800);
  edited=memorylab::patch::encode(*p);
  check(!s.commit(true)&&memorylab::patch::encode(*p)==edited,"stale undo");
+ // The rejected undo deliberately leaves Part 2 attack at 50 ms.
+ check(s.preview(*p,"Memory Lab tweak v2\nPart 2 / Amp / Attack += 80 ms").isEmpty()&&
+       s.summary.contains("50 ms  ->  130 ms"),"relative attack uses the actual edited sound");
+ s.cancel();
+ check(memorylab::patch::apply(*p,original).wasOk(),"restore defaults before multi-part recipe");
+ const String v2="Memory Lab tweak v2\n";
+ const String transform=v2+"Part 1 / Cutoff -= 1 oct\nPart 2 / Amp / Attack += 80 ms\n"
+  "Part 3 / Voice drive += 3 dB\nPart 4 / Stereo spread += 15 pp\n"
+  "Part 1 / Amp / Release *= 1.5\nPart 3 / Filter family = BP4";
+ for(int start:{800,2000,12001}){
+  set(*p,"cutoff",float(start));
+  const auto saved=memorylab::patch::encode(*p);
+  auto diagnostic=s.preview(*p,transform);
+  check(diagnostic.isEmpty(),diagnostic.toRawUTF8());
+  check(s.pending.size()==6&&s.summary.contains(String(start)+" Hz  ->  "+String((start+1)/2)+" Hz"),"octave resolution");
+  check(s.preview(*p,transform).isEmpty()&&memorylab::patch::encode(*p)==saved,"preview drift");
+  check(s.commit(),"relative apply");
+  String expected=String(header)+"\nPart 1 / Cutoff = "+String((start+1)/2)+" Hz\nPart 2 / Amp / Attack = 92 ms\n"
+   "Part 3 / Voice drive = 3 dB\nPart 4 / Stereo spread = 0.15\nPart 1 / Amp / Release = 750 ms\nPart 3 / Filter family = BP4";
+  auto readback=s.preview(*p,expected);
+  if(readback!="No changes needed.")throw std::runtime_error(("relative readback "+readback+" "+s.summary).toStdString());
+  check(s.commit(true)&&memorylab::patch::encode(*p)==saved,"relative undo");
+ }
+ for(auto bad:{"Cutoff += 1 oct","Cutoff *= 2 Hz","Cutoff -= 12000 Hz","Cutoff -= -1 oct","Cutoff *= nan",
+               "Stereo spread += 10 %","Stereo spread += 0.1 pp","Amp / Attack += 0.5 ms","Voice drive += 25 dB",
+               "Filter family *= 1","Modern filter += 1","Cutoff + = 1 Hz","Cutoff *= 0","Cutoff += 1 ms"}){
+  check(s.preview(*p,v2+"Part 2 / Cutoff = 800 Hz\nPart 1 / "+bad).startsWith("Line 3")&&!s.commit(),"invalid v2 partially applied");
+ }
+ check(s.preview(*p,String(header)+"\nPart 1 / Cutoff *= 0.5").contains("v2"),"v1 accepted relative change");
+ check(s.preview(*p,transform+"\nPart 1 / Filter / Cutoff = 200 Hz").contains("repeated"),"duplicate relative target");
+ check(s.preview(*p,transform).isEmpty(),"relative preview");
+ set(*p,"cutoff",1000);
+ auto stale=memorylab::patch::encode(*p);
+ check(!s.commit()&&memorylab::patch::encode(*p)==stale,"relative stale apply");
+ input->setText(v2+"Part 1 / Cutoff *= 0.75",false);
+ click("recipePREVIEW");click("recipeAPPLY");
+ check(s.preview(*p,v2+"Part 1 / Cutoff = 750 Hz")=="No changes needed.","v2 editor apply");
+ click("recipeUNDO");
+ check(memorylab::patch::encode(*p)==stale,"v2 editor undo");
  std::cout<<"Recipe checks passed\n";
 }

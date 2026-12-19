@@ -1,6 +1,8 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.35 alpha.2](releases/v0.35.0-alpha.2.md).
+The current instrument is [0.35 alpha.3](releases/v0.35.0-alpha.3.md).
+Relative recipes let you lower a filter by an octave or stretch the
+release across different sounds. Preview shows the resulting settings.
 Open **SOUNDS → RECIPES** to [share sound settings as text](plugin/RECIPES.md).
 Choose **CAPTURE**, shape your sound, then **COPY CHANGES** to share only
 the settings you changed across four parts. Preview before applying and
