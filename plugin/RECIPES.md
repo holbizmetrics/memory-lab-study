@@ -1,5 +1,39 @@
 # Sound recipes
 
+## Combined FL check for Strength and Copy Relative
+
+1. Load **Clean Foundation** on Part 1. Open **SOUNDS → RECIPES** and
+   click **CAPTURE**. Paste the three-setting v2 example below.
+2. Click **PREVIEW**. Check the values on the right, then **APPLY**.
+   The sound now has the full edit and **STRENGTH** is active.
+3. Play fresh notes as you move between 100%, 50% and 0%. At halfway
+   the cutoff is half an octave lower and the attack is 40 ms longer.
+   Return to 100%, click **COPY RELATIVE**, then try 30% and **UNDO**.
+4. Load a different sound, click **PASTE** and check the target parts.
+   Preview again. The cutoff should halve and the attack should gain 80 ms.
+   Release gains the captured number of milliseconds. Apply and listen.
+
+Strength works with both v1 and v2. It always starts from the values
+immediately before Apply, independently of CAPTURE. Base cutoff moves in
+octaves. Other numeric settings move linearly in their displayed units,
+rounded to available steps. Switches and choices change at 50%. To try
+this, add `Part 1 / Filter family = BP4` and compare 49% with 50%.
+
+Strength changes the actual controls. SAVE and the host project keep those
+values. The slider itself belongs to the current editor session. Leaving
+the panel, cancelling, editing the text or previewing again ends live
+adjustment and keeps the sound. Use UNDO to restore the starting values.
+Pause automation. If a target changes externally, the next slider move
+stops before writing any targets. Re-preview from the current sound.
+
+**COPY RELATIVE** uses the same four-part capture as COPY CHANGES. It
+infers a cutoff multiplier (an exact Hz difference for range endpoints),
+percentage points for stereo spread and signed differences in the displayed
+units for other numeric values. Choices remain fixed assignments. This
+records the difference between settings. It cannot infer which operator
+you originally used. Edit the text if you prefer a multiplier. Transferring
+to another patch can exceed a control's range, which blocks the preview.
+
 ## Apply the same idea to different sounds
 
 Paste this into **SOUNDS → RECIPES** and click **PREVIEW**. Try it first on

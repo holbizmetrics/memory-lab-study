@@ -13,10 +13,10 @@
 3. **Relative recipes implemented in 0.35 alpha.3.** [Try the v2 example](plugin/RECIPES.md)
    on two different starting sounds in FL Studio. Check the resolved values
    and compare Apply with Undo. Live listening is pending.
-4. **Recipe strength and comparison.** Always calculate from the same starting
-   sound. Check that 0% restores it, 100% reproduces the recipe, and repeated
-   sweeps introduce no drift. Define switching rules for discrete choices
-   and test out-of-range behaviour before offering strengths above 100%.
+4. **Recipe Strength and Copy Relative implemented in 0.35 alpha.4.**
+   Try the [combined FL check](plugin/RECIPES.md) with v2. Sweep 0–100%,
+   listen across the 50% choice threshold, undo from a partial setting
+   and replay the captured differences on another patch. Listening pending.
 5. **Per-part playing modes and portamento.** Give each part independent
    Mono/Poly, Legato and Glide controls. See the playing tests below.
 6. **Optional colour themes.** Keep the current appearance as the default.

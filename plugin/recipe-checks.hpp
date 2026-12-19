@@ -124,5 +124,53 @@ void recipeChecks(){
  check(s.preview(*p,v2+"Part 1 / Cutoff = 750 Hz")=="No changes needed.","v2 editor apply");
  click("recipeUNDO");
  check(memorylab::patch::encode(*p)==stale,"v2 editor undo");
+ auto* slider=dynamic_cast<juce::Slider*>(find(*editor,"recipeStrength"));
+ auto* relativeButton=find(*editor,"recipeCOPYRELATIVE");
+ check(slider&&!slider->isEnabled()&&relativeButton&&relativeButton->isEnabled(),"strength and relative copy controls");
+ click("recipeCAPTURE");
+ check(copyChanges(*p,write,true)==0,"empty relative export");
+ set(*p,"cutoff",500);set(*p,"part2__ampAttack",92);set(*p,"part3__stereoSpread",.15f);
+ set(*p,"part4__filterFamily",2);
+ check(copyChanges(*p,write,true)==4&&clipboard==v2+"Part 1 / Cutoff *= 0.5\nPart 2 / Amp / Attack += 80 ms\nPart 3 / Stereo spread += 15 pp\nPart 4 / Filter family = BP4","relative changes syntax");
+ const auto fullPatch=memorylab::patch::encode(*p);
+ check(memorylab::patch::apply(*p,stale).wasOk(),"restore strength start");
+ input->setText(clipboard,false);click("recipePREVIEW");
+ check(!slider->isEnabled()&&memorylab::patch::encode(*p)==stale,"strength changed preview");
+ click("recipeAPPLY");
+ check(slider->isEnabled()&&slider->getValue()==100&&memorylab::patch::encode(*p)==fullPatch,"relative replay");
+ for(int n=0;n<4;++n){
+  slider->setValue(49,juce::sendNotificationSync);
+  check(p->state.getRawParameterValue("part4__filterFamily")->load()==0,"early choice");
+  slider->setValue(50,juce::sendNotificationSync);
+  check(s.preview(*p,v2+"Part 1 / Cutoff = 707 Hz\nPart 2 / Amp / Attack = 52 ms\nPart 4 / Filter family = BP4")=="No changes needed.","half strength");
+  slider->setValue(0,juce::sendNotificationSync);
+  check(memorylab::patch::encode(*p)==stale,"strength zero drift");
+  slider->setValue(100,juce::sendNotificationSync);
+  check(memorylab::patch::encode(*p)==fullPatch,"strength full drift");
+ }
+ slider->setValue(33,juce::sendNotificationSync);
+ click("recipeUNDO");
+ check(!slider->isEnabled()&&memorylab::patch::encode(*p)==stale,"partial undo");
+ set(*p,"cutoff",2000);
+ click("recipePREVIEW");click("recipeAPPLY");
+ check(p->state.getRawParameterValue("cutoff")->load()==1000,"relative transfer to another sound");
+ set(*p,"part4__filterFamily",1);
+ const auto external=memorylab::patch::encode(*p);
+ slider->setValue(10,juce::sendNotificationSync);
+ check(!slider->isEnabled()&&memorylab::patch::encode(*p)==external,"stale slider wrote other parts");
+ // Include negative deltas, choices, and both cutoff boundaries.
+ check(memorylab::patch::apply(*p,original).wasOk()&&capture(*p),"full range baseline");
+ for(int part=0;part<4;++part)for(const auto& field:fields()){
+  auto* q=p->state.getParameter(MemoryLabProcessor::partId(part,field.id));
+  q->setValueNotifyingHost(part%2?1.f:0.f);
+ }
+ juce::StringArray goal,actual;
+ check(snapshot(*p,goal)&&copyChanges(*p,write,true)>0,"full range copy");
+ check(memorylab::patch::apply(*p,original).wasOk(),"full range reset");
+ auto error=s.preview(*p,clipboard);
+ check(error.isEmpty(),error.toRawUTF8());
+ check(s.commit()&&snapshot(*p,actual)&&goal==actual,"full range replay");
+ for(int pct:{73,12,0,100,50})check(s.strength(pct),"full range strength");
+ check(s.commit(true)&&memorylab::patch::encode(*p)==original,"full range undo");
  std::cout<<"Recipe checks passed\n";
 }

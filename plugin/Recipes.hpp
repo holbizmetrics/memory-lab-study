@@ -102,13 +102,33 @@ inline bool capture(MemoryLabProcessor& p){
  return true;
 }
 // Compare the same canonical values we export, avoiding float noise.
+inline String relativeLine(int index,const String& from,const String& to){
+ const auto& field=fields()[size_t(index)%fields().size()];
+ if(!field.choices.isEmpty())return to;
+ const auto key=to.upToFirstOccurrenceOf(" = ",false,false);
+ const auto milli=[](const String& line){
+  return std::llround(line.fromFirstOccurrenceOf(" = ",false,false).getDoubleValue()*1000.);
+ };
+ const auto a=milli(from),b=milli(to);
+ const auto decimal=[](double n,int places){
+  return String(n,places).trimCharactersAtEnd("0").trimCharactersAtEnd(".");
+ };
+ // Use a ratio for pitch-like changes. At either range limit use an
+ // exact Hz delta so a repeating decimal cannot overshoot on replay.
+ if(field.id=="cutoff"&&a>0&&b>30000&&b<18000000)
+  return key+" *= "+decimal(double(b)/double(a),9);
+ const bool points=field.id=="stereoSpread";
+ const String unit=points?String("pp"):field.unit;
+ return key+(b<a?" -= ":" += ")+decimal(std::abs(b-a)/(points?10.:1000.),3)
+        +(unit.isEmpty()?String{}:" "+unit);
+}
 template<class Write>
-int copyChanges(MemoryLabProcessor& p,Write write){
+int copyChanges(MemoryLabProcessor& p,Write write,bool asRelative=false){
  const auto& reference=p.recipeReference;
- juce::StringArray current,changed{header};
+ juce::StringArray current,changed{asRelative?relativeHeader:header};
  if(reference.isEmpty()||!snapshot(p,current)||current.size()!=reference.size())return -1;
  for(int i=0;i<current.size();++i)
-  if(current[i]!=reference[i])changed.add(current[i]);
+  if(current[i]!=reference[i])changed.add(asRelative?relativeLine(i,reference[i],current[i]):current[i]);
  if(changed.size()>1)write(changed.joinIntoString("\n"));
  return changed.size()-1;
 }
@@ -172,7 +192,22 @@ inline String relative(const Field& f,Parameter& q,float before,String op,String
  if(std::llround(q.convertFrom0to1(after)*1000.)!=snapped)return "Unsupported value for "+f.label+".";
  return {};
 }
-struct Change {Parameter* parameter;float before,after;};
+struct Change {
+ Parameter* parameter;
+ float before,after,full;
+ const Field* field;
+ int part;
+ float at(int percent)const{
+  if(percent==0)return before;
+  if(percent==100)return full;
+  if(!field->choices.isEmpty())return percent>=50?full:before;
+  const double t=percent/100.;
+  const double a=std::round(parameter->convertFrom0to1(before)*1000.)/1000.;
+  const double b=std::round(parameter->convertFrom0to1(full)*1000.)/1000.;
+  const double value=field->id=="cutoff"?a*std::pow(b/a,t):a+(b-a)*t;
+  return parameter->convertTo0to1(float(value));
+ }
+};
 struct Session {
  std::vector<Change> pending,history;
  String summary;
@@ -223,12 +258,33 @@ struct Session {
    }else if(!decode(*field,*q,input,after))
     return where+"Check "+field->label+" (e.g. "+display(*field,*q,q->getDefaultValue())+").";
    if(display(*field,*q,before)==display(*field,*q,after))continue;
-   edits.push_back({q,before,after});
+   edits.push_back({q,before,after,after,field,part});
    details<<path(part,*field)<<"   "<<display(*field,*q,before)<<"  ->  "<<display(*field,*q,after)<<"\n";
   }
   if(edits.empty())return seen.empty()?"Add a setting below the header.":"No changes needed.";
   pending=std::move(edits);summary=details;
   return {};
+ }
+ static void write(Parameter& q,float target){
+  if(q.getValue()==target)return;
+  q.beginChangeGesture();q.setValueNotifyingHost(target);q.endChangeGesture();
+ }
+ // Live strength always interpolates the same endpoints, even after a
+ // return to zero. Validate the entire set before touching any target.
+ bool strength(int percent){
+  if(history.empty()||percent<0||percent>100||!pending.empty())return false;
+  for(const auto& c:history)if(c.parameter->getValue()!=c.after){
+   history.clear();summary.clear();return false;
+  }
+  summary.clear();
+  for(auto& c:history){
+   auto& q=*c.parameter;
+   const auto target=c.at(percent);
+   write(q,target);
+   c.after=target;
+   summary<<path(c.part,*c.field)<<"   "<<display(*c.field,q,c.before)<<"  ->  "<<display(*c.field,q,target)<<"\n";
+  }
+  return true;
  }
  bool commit(bool undo=false){
   auto& changes=undo?history:pending;
@@ -239,7 +295,7 @@ struct Session {
   }
   for(auto& c:changes){
    auto& q=*c.parameter;
-   q.beginChangeGesture();q.setValueNotifyingHost(undo?c.before:c.after);q.endChangeGesture();
+   write(q,undo?c.before:c.after);
   }
   if(undo)history.clear();
   else history=pending;

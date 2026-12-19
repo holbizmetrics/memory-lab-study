@@ -1,12 +1,13 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.35 alpha.3](releases/v0.35.0-alpha.3.md).
+The current instrument is [0.35 alpha.4](releases/v0.35.0-alpha.4.md).
 Relative recipes let you lower a filter by an octave or stretch the
 release across different sounds. Preview shows the resulting settings.
 Open **SOUNDS → RECIPES** to [share sound settings as text](plugin/RECIPES.md).
 Choose **CAPTURE**, shape your sound, then **COPY CHANGES** to share only
-the settings you changed across four parts. Preview before applying and
-use Undo to compare with your starting sound.
+the settings you changed across four parts. **COPY RELATIVE** exports a
+transformation you can try on another patch. Preview, apply, then sweep
+**STRENGTH** between the starting sound and the full edit while playing.
 
 Fresh instances start with Shared Drive at zero. SOUNDS → Basic → Original Start
 restores the earlier driven voice.
