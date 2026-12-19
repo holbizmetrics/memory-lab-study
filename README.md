@@ -1,6 +1,12 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.35 alpha.4](releases/v0.35.0-alpha.4.md).
+The current instrument is [0.36 alpha.1](releases/v0.36.0-alpha.1.md).
+On **OSC → Tuning**, set **OSC 2 Glide** to 120 ms, hold a note and
+change **OSC 2 Interval** from 0 to +7. Listen for the second oscillator
+sliding into a fifth while the first holds its pitch. Try it with Dice
+by leaving OSC unlocked. Each part remembers its own timing in patches
+and projects. Double-click the glide control to restore the original 20 ms.
+
 Relative recipes let you lower a filter by an octave or stretch the
 release across different sounds. Preview shows the resulting settings.
 Open **SOUNDS → RECIPES** to [share sound settings as text](plugin/RECIPES.md).

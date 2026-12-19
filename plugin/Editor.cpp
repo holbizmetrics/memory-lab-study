@@ -200,7 +200,7 @@ const std::array<Control,8>oscMix{{
 const std::array<Control,8>oscControls{{
  {"sawLevel","OSC 1 / SAW","","Level of oscillator 1 before the filter. Zero mutes this source."},
  {"pulseLevel","OSC 2 / PULSE","","Level of oscillator 2 before the filter. Zero mutes this source."},
- {"osc2Interval","OSC 2 INTERVAL","semitones","Oscillator 2 interval. Changes glide over about 20 ms on held notes."},
+ {"osc2Interval","OSC 2 INTERVAL","semitones","OSC 2 GLIDE sets how fast held notes slide to this interval."},
  {"detune","OSC 2 DETUNE","cents","Fine detune added to oscillator 2 interval. Original: +7 cents."},
  {"width","PULSE WIDTH","","Width of oscillator 2 pulse wave."},
  {"pwm","PULSE MOTION","","Depth of the per-voice LFO on pulse width."},
@@ -300,7 +300,14 @@ class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer 
  const auto&controls()const{return pageIndex==25?osc1Pwm:pageIndex==24?filterModControls:pageIndex==22?modernControls:pageIndex==21?oscMix:pageIndex==20?envelopeRoutes:pageIndex==18?env3Controls:pageIndex==19?env4Controls:pageIndex==14?motion3:pageIndex==15?motion3Clock:pageIndex==16?motion4:pageIndex==17?motion4Clock:pageIndex==12?motion2:pageIndex==13?motion2Clock:pageIndex==10?expressionControls:pageIndex==0?voice:pageIndex==8?motionClock:pageIndex==1?motion:pageIndex==2?ampControls:pageIndex==3?filterControls:pageIndex==4?arpControls:pageIndex==5?driveControls:pageIndex==6?oscControls:familyControls;}
  float value(const char*id)const{return processor.state.getRawParameterValue(processor.editId(id))->load();}
  void select(int index){selected=index;for(int i=0;i<8;++i){knobs[std::size_t(i)].slider.getProperties().set("selected",i==selected);knobs[std::size_t(i)].slider.repaint();}repaint();}
+ juce::Slider glide;
+ void refreshGlide(){
+  if(glide.isVisible()&&!glide.isMouseButtonDown())
+   glide.setValue(processor.intervalGlideMs[processor.editingPart.load()].load(),juce::dontSendNotification);
+ }
  void page(int next){
+  glide.setVisible(next==6);
+  refreshGlide();
   motionLanePanel.setVisible(next==26);motionLanePage.setVisible(next==23||next==26);
   motionLanePage.setToggleState(next==26,juce::dontSendNotification);
   if(next==26)motionLanePanel.refresh();
@@ -323,7 +330,7 @@ class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer 
    k.slider.setTooltip(inactive?((id=="filterModEnvProfile"||id=="filterModLfoProfile")?"Profile routes need CLASSIC family or MODERN enabled. Resonance routes work in all families.":id=="modernBandwidth"?"Enable MODERN. Select a profile below LP2 or turn on EXTENDED LP BW.":id=="modernProfile"?"Enable MODERN to edit its profile.":id=="filterFamily"?"Turn MODERN OFF to use FAMILIES.":id=="profile"?"Turn MODERN OFF and select CLASSIC to edit profile.":(id=="lfoRate"||id=="lfo2Rate"||id=="lfo3Rate"||id=="lfo4Rate")?"TEMPO SYNC uses DIVISION instead of FREE RATE.":"Enable TEMPO SYNC to use DIVISION."):c.help);
   }
  }
- void timerCallback()override{meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();if(motionLanePanel.isVisible())motionLanePanel.refresh();repaint();}
+ void timerCallback()override{refreshGlide();meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();if(motionLanePanel.isVisible())motionLanePanel.refresh();repaint();}
  void filterGraph(juce::Graphics&g,juce::Rectangle<float> area){
   const double q=value("resonance"),p=value("profile");juce::Path curve;
   g.setColour(juce::Colour(0xff263b38));for(int i=0;i<=4;++i){float x=area.getX()+area.getWidth()*i/4;g.drawVerticalLine(int(x),area.getY(),area.getBottom());}for(int i=0;i<=3;++i){float y=area.getY()+area.getHeight()*i/3;g.drawHorizontalLine(int(y),area.getX(),area.getRight());}
@@ -403,6 +410,17 @@ class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer 
 public:
  explicit Surface(MemoryLabProcessor&p):processor(p),dicePanel(p),presetPanel(p),partPanel(p),motionLanePanel(p),keys(p.keyboard,juce::MidiKeyboardComponent::horizontalKeyboard){
   setLookAndFeel(&look);setSize(1040,740);
+  addChildComponent(glide);
+  glide.setComponentID("osc2Glide");
+  glide.setName("OSC 2 Glide");
+  glide.setSliderStyle(juce::Slider::LinearBar);
+  glide.setTextBoxStyle(juce::Slider::TextBoxLeft,false,92,30);
+  glide.setRange(0,2000,1);
+  glide.setSkewFactorFromMidPoint(200);
+  glide.setTextValueSuffix(" ms");
+  glide.setDoubleClickReturnValue(true,20);
+  glide.setTooltip("Slide OSC 2 interval changes on sounding notes. About 95% in three times the value. 0 = instant, 20 ms = original.");
+  glide.onValueChange=[this]{processor.setIntervalGlide(processor.editingPart.load(),int(glide.getValue()));};
   addAndMakeVisible(partPanel);addAndMakeVisible(partsPage);partsPage.setComponentID("partsPage");partsPage.onClick=[this]{page(23);};partPanel.onSelect=[this]{outputAttachment.reset();phaseAttachment.reset();outputAttachment=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.state,processor.editId("volume"),output);phaseAttachment=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.state,processor.editId("phaseReset"),phase);page(pageIndex==26?26:0);};
   addChildComponent(motionLanePanel);addChildComponent(motionLanePage);
   motionLanePage.setComponentID("motionLanePage");motionLanePage.onClick=[this]{page(26);};
@@ -437,6 +455,7 @@ public:
   motionLanePanel.setBounds(28,82,866,426);motionLanePage.setBounds(300,526,100,30);
   voicePage.setBounds(340,25,68,32);oscPage.setBounds(414,25,52,32);motionPage.setBounds(472,25,70,32);envelopePage.setBounds(548,25,94,32);familyPage.setBounds(648,25,70,32);arpPage.setBounds(724,25,52,32);drivePage.setBounds(782,25,76,32);ampPage.setBounds(300,526,130,30);filterPage.setBounds(440,526,130,30);
   extendedLowPass.setBounds(727,526,165,30);filterModRoutesPage.setBounds(580,526,130,30);filterFamiliesPage.setBounds(300,526,130,30);modernFilterPage.setBounds(440,526,130,30);
+  glide.setBounds(802,526,92,30);
   oscTuningPage.setBounds(300,526,130,30);oscMixPage.setBounds(440,526,130,30);osc1PwmPage.setBounds(580,526,130,30);
   envelopeRoutesPage.setBounds(780,526,110,30);
   env3Page.setBounds(580,526,90,30);env4Page.setBounds(680,526,90,30);
@@ -447,7 +466,7 @@ public:
  }
  void paint(juce::Graphics&g)override{
   g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
-  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.35a4 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
+  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.36a1 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
   g.setColour(panel);g.fillRoundedRectangle(28,82,866,236,12);g.fillRoundedRectangle(912,82,100,426,12);
   g.setColour(juce::Colour(0xff090f10));g.fillRoundedRectangle(40,94,842,212,7);
   const auto&c=controls()[std::size_t(selected)];g.setColour(isMotion?amber:mint);g.setFont(juce::Font(juce::FontOptions(14.f)));g.drawText(c.name,60,110,285,26,juce::Justification::centredLeft);
@@ -467,6 +486,7 @@ public:
   if(pageIndex==10)expressionGraph(g,{376,147,476,134});else if(pageIndex==6||pageIndex==21||pageIndex==25)oscillatorGraph(g,{376,147,476,134});else if(pageIndex==5)driveGraph(g,{376,147,476,134});else if(pageIndex==4)arpGraph(g,{376,147,476,134});else if(env)envelopeGraph(g,{376,147,476,134});else if(isMotion)motionGraph(g,{376,147,476,134});else filterGraph(g,{376,147,476,134});
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("P"+juce::String(processor.editingPart.load()+1)+" OUTPUT",916,108,94,24,juce::Justification::centred);g.drawText("LEVEL",916,471,94,20,juce::Justification::centred);
   g.setColour(juce::Colour(0xff30443b));g.fillRoundedRectangle(924,495,76,4,2);g.setColour(meter>.95f?amber:mint);g.fillRoundedRectangle(924,495,76*juce::jlimit(0.f,1.f,meter),4,2);
+  if(glide.isVisible()){g.setColour(mint);g.drawText("OSC 2 GLIDE",714,526,85,30,juce::Justification::centred);}
   if(!motionLanePage.isVisible()){
    g.setColour(muted);g.drawText(pageIndex==11?"SOUNDS / BROWSE / LOAD / UNDO":pageIndex==9?"DICE / LOCK SECTIONS / UNDO LAST ROLL":(pageIndex==6||pageIndex==21||pageIndex==25||pageIndex==7||pageIndex==22||pageIndex==24)?"":pageIndex==5?"VOICE DRIVE / VOICE MIX / SHARED MEMORY DRIVE":pageIndex==4?"FIRST NOTE STARTS THE CLOCK / PEDAL HOLDS NOTES":isMotion?"":(pageIndex==0||pageIndex==10)?"Velocity / keyboard / pressure":isEnvelope?"":"SOURCES   /   FILTER   /   MEMORY DRIVE",(pageIndex==0||pageIndex==10)?600:(isEnvelope||isMotion)?780:320,531,(isEnvelope||isMotion||pageIndex==0||pageIndex==10)?290:570,22,juce::Justification::centredLeft);
   }

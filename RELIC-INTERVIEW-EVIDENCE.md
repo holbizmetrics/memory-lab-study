@@ -4,6 +4,30 @@ Recorded 2026-10-29. Keep historical prototype descriptions separate from later
 specifications. A creator's interview is primary evidence of stated design intent
 and features, not an independent circuit verification or measured sound match.
 
+## Direct checks of downloaded Shorts, 2026-12-19
+
+- [Marinelli, 0:55](https://www.youtube.com/shorts/sU79sAeazNc?t=55).
+  The VCO bank shows BND, SNC and GLI. Below A–D, the allocator shows
+  M, LEG, UNI and an ellipsis. The patch section shows ON, LAY, SPL
+  and FLX. Together with [GLIDE under encoder 6](RELIC-MILK-AUDIO-EVIDENCE.md)
+  this is evidence for glide and a likely legato control. The abbreviations
+  alone do not specify mono priority, envelope behaviour, assignment scope
+  or timing. The sustained chord around 0:45–0:55 includes pitch movement.
+  The display reads “poly bends”, so avoid attributing that movement to glide.
+- [Expression](https://www.youtube.com/shorts/7cnH-OgE4FY). At 0:06–0:12
+  sustain and depth are discussed. At 0:22–0:29 velocity is discussed
+  at 100% and then 50%. From about 0:48–1:09 the player continues with
+  Jacob away from the controls. Compare soft and hard attacks and sustained
+  pitch movement separately. Exact controller mappings remain unknown.
+- [NAMM 2024 filter](https://www.youtube.com/shorts/Ty1hH-6b4Qw).
+  At 0:17–0:30 Jacob distinguishes the Oberheim LP/HP range from the
+  added LP2/BP4 blend. At 0:30–0:44 the repeating figure changes from
+  a narrow, reedy tone to a rounder one as the profile moves toward LP2.
+- [NAMM 2024 encoder](https://www.youtube.com/shorts/wZbcKiuWqjY).
+  At 0:25–0:39 Jacob demonstrates 20 to 62 ms attack and release of the
+  encoder restoring the overview. The following musical excerpt has an
+  edit boundary, so it cannot verify the exact attack setting.
+
 ## Quick source index for duplicate checks
 
 | YouTube ID | Identified source | Material retained here |

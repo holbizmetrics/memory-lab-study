@@ -1,5 +1,29 @@
 # Milk Audio Store Relic demonstration — supplied transcript
 
+## Direct video checks, 2026-12-19
+
+The downloaded 1080p50 copy runs 4:42. Times use the start of the file.
+These observations supplement the original transcript notes below.
+
+- [0:48](https://www.youtube.com/watch?v=NeCRJ6rGjK4&t=48s) shows **GLIDE**
+  printed under encoder 6, between ENV DETUNE and FAN SPEED. The VCO
+  bank also has a GLI button next to SNC. The panel establishes a glide
+  control on this unit. Its range, rate law, scope, trigger rules and
+  relationship to legato remain unknown. The panel also lists VELO CURVE,
+  AFT CURVE, BEND DOWN and BEND UP.
+- Around 0:35–0:40 the recording confirms the unexpected band-pass wording
+  in the Classic discussion. At 0:44–1:02 he describes the four-pole
+  band-pass to two-pole low-pass blend, X midpoint and profile modulation.
+  The panel labels at 0:48 separate Modern and Classic. Keep the written
+  Classic specification pending a controlled demonstration.
+- 1:44–1:55 provides a musical excerpt before the gain change. At 2:04–2:24
+  he identifies the previous setting as 7 (+8 dB), raises it to 11 (+24 dB)
+  and locates the clipping at the voice output VCA. In the repeated sweep
+  from 2:33, he identifies BP4 around 2:37 and X around 2:40. Compare
+  Modern profile at both voice gains with Shared Drive off. Match listening
+  levels and keep filter cutoff separate from profile. The video gives no
+  calibrated input level or exact waveform reference.
+
 Video: https://www.youtube.com/watch?v=NeCRJ6rGjK4
 
 Holger supplied the title and untimestamped transcript on 2026-11-14:

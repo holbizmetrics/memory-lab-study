@@ -25,6 +25,7 @@ inline const std::vector<Entry>& bank(){
 inline juce::String encode(MemoryLabProcessor&p,int index){
  if(index<0||index>=int(bank().size()))return {};
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",patch::schemaVersion);
+ p.writeGlides(root,p.editingPart.load());
  p.writeMotionLanes(root,p.editingPart.load());
  p.writePartPlayback(root);
  for(auto*base:p.getParameters())if(auto*parameter=dynamic_cast<juce::RangedAudioParameter*>(base)){

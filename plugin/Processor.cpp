@@ -293,8 +293,29 @@ void MemoryLabProcessor::copyPart(int from,int to){
   destination->setValueNotifyingHost(source->getValue());
   destination->endChangeGesture();
  }
+ intervalGlideMs[to]=intervalGlideMs[from].load();
  motionLanes[to]=motionLanes[from].load();
  updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+void MemoryLabProcessor::setIntervalGlide(int part,int ms){
+ if(part>=0&&part<4&&ms>=0&&ms<=2000&&intervalGlideMs[part].exchange(ms)!=ms)
+  updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+static juce::String glideKey(int part){return "osc2GlideMs"+juce::String(part+1);}
+void MemoryLabProcessor::writeGlides(juce::XmlElement& xml,int skipPart)const{
+ for(int p=0;p<4;++p){
+  const int ms=intervalGlideMs[p].load();
+  if(p!=skipPart&&ms!=20)xml.setAttribute(glideKey(p),ms);
+ }
+}
+bool MemoryLabProcessor::readGlides(const juce::XmlElement& xml,std::array<int,4>& times){
+ for(int p=0;p<4;++p){
+  const auto key=glideKey(p);
+  const int ms=xml.getIntAttribute(key,20);
+  if(ms<0||ms>2000||xml.getStringAttribute(key,"20")!=juce::String(ms))return false;
+  times[p]=ms;
+ }
+ return true;
 }
 void MemoryLabProcessor::setMotionLane(int part,const memorylab::MotionLane& lane){
  const auto word=lane.encode();
@@ -561,6 +582,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  for(int part=0;part<4;++part){
   const auto lane=memorylab::MotionLane::decode(motionLanes[part].load());
   const auto fallback=(part==0?values[38]:partValues[part-1][38])->load();
+  synth.setIntervalGlide(part,intervalGlideMs[part].load());
   synth.setMotionLane(part,lane,hostBpm>0?hostBpm:fallback,hostPpq);
  }
  if(arpEnabled&&playing!=wasPlaying){
@@ -580,15 +602,17 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  events.clear();
 }
 void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
- auto copy=state.copyState();copy.setProperty("version",31,nullptr);
+ auto copy=state.copyState();copy.setProperty("version",32,nullptr);
  if(auto xml=copy.createXml()){
-  writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
+  writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
  }
 }
 void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=0||size>1024*1024)return;if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType())){
  std::array<std::uint64_t,4> lanes{};
  unsigned disabled=0;
- if(!readMotionLanes(*xml,lanes)||!readPartPlayback(*xml,disabled))return;
+ std::array<int,4> times{};
+ if(!readGlides(*xml,times)||!readMotionLanes(*xml,lanes)||!readPartPlayback(*xml,disabled))return;
+ for(int p=0;p<4;++p)xml->removeAttribute(glideKey(p));
  xml->removeAttribute("disabledParts");
  for(int part=0;part<4;++part)xml->removeAttribute("motionLane"+juce::String(part+1));
  auto incoming=juce::ValueTree::fromXml(*xml);
@@ -606,6 +630,7 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  }
  state.replaceState(incoming);
  for(int part=0;part<4;++part)motionLanes[part]=lanes[part];
+ for(int p=0;p<4;++p)intervalGlideMs[p]=times[p];
  disabledParts=disabled;
 }}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new MemoryLabProcessor();}

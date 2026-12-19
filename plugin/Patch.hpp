@@ -5,16 +5,18 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=29;
+inline constexpr int schemaVersion=30;
 // Explicit user action on the message thread; never reset on editor creation.
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
  for(auto& lane:processor.motionLanes)lane=0;
+ for(auto& ms:processor.intervalGlideMs)ms=20;
  processor.disabledParts=0;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 inline juce::String encode(MemoryLabProcessor& processor){
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",schemaVersion);
+ processor.writeGlides(root);
  processor.writeMotionLanes(root);
  processor.writePartPlayback(root);
  for(auto* base:processor.getParameters())if(auto* p=dynamic_cast<juce::RangedAudioParameter*>(base)){
@@ -36,6 +38,9 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  const bool oldOscillators=legacy||root->getStringAttribute("schemaVersion")=="2";
  const bool oldNoise=oldOscillators||root->getStringAttribute("schemaVersion")=="3";
  std::array<std::uint64_t,4> lanes{};
+ std::array<int,4> times{{20,20,20,20}};
+ if(version>=30&&!MemoryLabProcessor::readGlides(*root,times))
+  return juce::Result::fail("Invalid OSC 2 Glide. Use 0 to 2000 ms.");
  if(version>=28&&!MemoryLabProcessor::readMotionLanes(*root,lanes))
   return juce::Result::fail("The patch contains an invalid motion lane.");
  unsigned disabled=0;
@@ -114,6 +119,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  if(values.size()!=std::size_t(processor.getParameters().size()))
   return juce::Result::fail("The patch does not contain every control.");
  for(const auto& value:values){auto* p=value.first;p->beginChangeGesture();p->setValueNotifyingHost(value.second);p->endChangeGesture();}
+ for(int p=0;p<4;++p)processor.intervalGlideMs[p]=times[p];
  for(int part=0;part<4;++part)processor.motionLanes[part]=lanes[part];
  processor.disabledParts=disabled;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));

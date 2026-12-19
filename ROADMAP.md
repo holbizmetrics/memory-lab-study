@@ -17,9 +17,13 @@
    Try the [combined FL check](plugin/RECIPES.md) with v2. Sweep 0–100%,
    listen across the 50% choice threshold, undo from a partial setting
    and replay the captured differences on another patch. Listening pending.
-5. **Per-part playing modes and portamento.** Give each part independent
+5. **OSC 2 Glide implemented in 0.36 alpha.1.** Holger heard a slide
+   rolling Dice over sounding notes. Compare the original 20 ms with
+   120 ms on OSC → Tuning, then try independent times in two layers.
+   Listen in FL and check recall after reopening the project.
+6. **Per-part playing modes and portamento.** Give each part independent
    Mono/Poly, Legato and Glide controls. See the playing tests below.
-6. **Optional colour themes.** Keep the current appearance as the default.
+7. **Optional colour themes.** Keep the current appearance as the default.
 
 Later ideas include a library of reusable transformations, level-matched
 comparisons with Freq Check and Samantha-generated recipes reviewed in the
@@ -28,6 +32,10 @@ Determining which changes listeners hear as warmth or movement needs
 separate listening experiments across different starting sounds.
 
 ## Per-part playing modes and portamento (planned)
+
+The [downloaded demonstrations](RELIC-INTERVIEW-EVIDENCE.md) show GLIDE
+on the Relic and LEG on its allocator. The timing options and independent
+part behaviour below are Memory Lab design choices.
 
 Start with mono note priority and return to held notes, then add legato
 and glide. Keep Poly with Legato and Glide off as the default for new and

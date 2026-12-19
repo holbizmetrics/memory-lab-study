@@ -69,6 +69,9 @@ public:
   for(auto& part:parts)part.setMpePitch(enabled);
  }
  const PartAllocator::Layout& layout()const{return allocator.layout();}
+ void setIntervalGlide(int part,int ms){
+  if(part>=0&&part<4)parts[part].setIntervalGlide(ms);
+ }
  void setMotionLane(int part,const MotionLane& lane,double bpm,double ppq){
   parts[part].setMotionLane(lane,bpm,ppq);
  }

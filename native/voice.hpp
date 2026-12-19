@@ -189,6 +189,8 @@ public:
 };
 class Synth {
  MotionLane motionLane;
+ int intervalGlideMs=20;
+ double intervalStep=1;
  double motionPhase=0,motionIncrement=0,motionValue=0;
  bool motionWaiting=false;
 #if MEMORYLAB_EXPERIMENTAL_FILTER_FAMILY
@@ -561,7 +563,19 @@ public:
 #endif
  bool prepare(double rate){if(!std::isfinite(rate)||rate<44100||rate>192000)return false;sr=rate;bank.prepare();reset();return true;}
  void setMpePitch(bool enabled){mpePitch=enabled;bend={};bendTarget={};memberPressure={};memberPressureTarget={};memberTimbre={};memberTimbreTarget={};}
- void reset(){setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};motionLane={};motionPhase=motionIncrement=motionValue=0;motionWaiting=false;}
+ void reset(){intervalGlideMs=20;setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};motionLane={};motionPhase=motionIncrement=motionValue=0;motionWaiting=false;}
+ // Called after block parameter dispatch. A custom glide starts from the
+ // sounding pitch, never from a stale patch interval on an idle instrument.
+ void setIntervalGlide(int ms){
+  ms=std::clamp(ms,0,2000);
+  if(intervalGlideMs!=ms){
+   intervalGlideMs=ms;
+   intervalStep=ms==0?1.:1.-std::exp(-1000./(sr*ms));
+  }
+  if(ms!=20&&current.osc2Interval!=target.osc2Interval&&activeVoices()==0)
+   current.osc2Interval=target.osc2Interval;
+ }
+ double soundingInterval()const{return current.osc2Interval;}
  void setMotionLane(const MotionLane& next,double bpm,double ppq){
   if(!next.enabled){motionLane={};motionValue=0;return;}
   if(!motionLane.enabled||motionLane.restartOnNote!=next.restartOnNote){
@@ -610,6 +624,7 @@ public:
   if(count&&!events){silence();return false;}
   for(std::size_t j=0;j<count;++j)if(events[j].offset>=frames||(j&&events[j].offset<events[j-1].offset)){silence();return false;}
   std::size_t j=0;const double smooth=1-std::exp(-1/(sr*.02));
+  const double intervalSmooth=intervalGlideMs==20?smooth:intervalStep;
   for(std::size_t i=0;i<frames;++i){
    while(j<count&&events[j].offset==i)apply(events[j++]);
    if(motionLane.enabled){
@@ -680,7 +695,7 @@ public:
    if(std::abs(current.filterVelocity-target.filterVelocity)<1e-8)current.filterVelocity=target.filterVelocity;
    current.voiceDrive+=(target.voiceDrive-current.voiceDrive)*smooth;
    current.sawLevel+=(target.sawLevel-current.sawLevel)*smooth;current.pulseLevel+=(target.pulseLevel-current.pulseLevel)*smooth;
-   current.osc2Interval+=(target.osc2Interval-current.osc2Interval)*smooth;
+   current.osc2Interval+=(target.osc2Interval-current.osc2Interval)*intervalSmooth;
    if(target.sawLevel==0&&current.sawLevel<1e-8)current.sawLevel=0;
    if(target.pulseLevel==0&&current.pulseLevel<1e-8)current.pulseLevel=0;
    current.modernEnabled+=(target.modernEnabled-current.modernEnabled)*smooth;

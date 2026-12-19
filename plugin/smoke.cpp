@@ -28,6 +28,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "modern-filter-checks.hpp"
 #include "part-wrapper-checks.hpp"
 #include "motion-lane-checks.hpp"
+#include "glide-checks.hpp"
 #include "integration-checks.hpp"
 #include "performance-review.hpp"
 #include "polarity-checks.hpp"
@@ -223,6 +224,7 @@ int main(int argc,char**argv){try{
  if(argc==2&&std::string(argv[1])=="--integration-test"){juce::ScopedJuceInitialiser_GUI gui;integrationChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--polarity-test"){juce::ScopedJuceInitialiser_GUI gui;polarityChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--part-test"){juce::ScopedJuceInitialiser_GUI gui;partWrapperChecks();return 0;}
+ if(argc==2&&std::string(argv[1])=="--glide-test"){juce::ScopedJuceInitialiser_GUI gui;glideChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--motion-lane-test"){juce::ScopedJuceInitialiser_GUI gui;motionLaneChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--modern-filter-test"){juce::ScopedJuceInitialiser_GUI gui;modernFilterChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--vco-mix-test"){juce::ScopedJuceInitialiser_GUI gui;vcoMixChecks();return 0;}

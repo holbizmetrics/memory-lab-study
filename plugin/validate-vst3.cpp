@@ -16,7 +16,7 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
-  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=29,"capture expects schema 4 through 29 patch");
+  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=30,"capture expects schema 4 through 30 patch");
   juce::MemoryBlock state;p->getStateInformation(state);auto outer=juce::AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()));check(bool(outer),"capture host state XML");
   auto* component=outer->getChildByName("IComponent");check(component!=nullptr,"capture VST3 component state");
   juce::MemoryBlock componentState;check(componentState.fromBase64Encoding(component->getAllSubText()),"capture component decode");
@@ -38,6 +38,15 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
     xml->setAttribute(key,patch->getStringAttribute(key));
    }
   }
+  if(schema>=30)for(int part=1;part<=4;++part){
+   const auto key="osc2GlideMs"+juce::String(part);
+   if(patch->hasAttribute(key)){
+    check(xml->getIntAttribute("version")>=32,"capture needs OSC 2 Glide support");
+    const int ms=patch->getIntAttribute(key);
+    check(ms>=0&&ms<=2000&&patch->getStringAttribute(key)==juce::String(ms),"invalid OSC 2 glide");
+    xml->setAttribute(key,ms);
+   }
+  }
   if(schema>=29&&patch->hasAttribute("disabledParts")){
    check(xml->getIntAttribute("version")>=31,"capture needs a module that supports saved Play");
    xml->setAttribute("disabledParts",patch->getStringAttribute("disabledParts"));
@@ -52,6 +61,10 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   if(schema>=28)for(int part=1;part<=4;++part){
    const auto key="motionLane"+juce::String(part);
    check(xml->getStringAttribute(key)==actual->getStringAttribute(key),"capture motion lane mismatch");
+  }
+  if(schema>=30)for(int part=1;part<=4;++part){
+   const auto key="osc2GlideMs"+juce::String(part);
+   check(xml->getIntAttribute(key,20)==actual->getIntAttribute(key,20),"capture OSC 2 glide mismatch");
   }
   if(schema>=29)check(xml->getStringAttribute("disabledParts")==actual->getStringAttribute("disabledParts"),"capture saved Play mismatch");
   for(auto*want:xml->getChildIterator()){bool matched=false;for(auto*got:actual->getChildIterator())if(got->getStringAttribute("id")==want->getStringAttribute("id")){matched=std::abs(got->getDoubleAttribute("value")-want->getDoubleAttribute("value"))<.001;break;}check(matched,"capture patch state mismatch");}
