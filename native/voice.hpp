@@ -524,6 +524,10 @@ if(current.modernEnabled>0){
   if(current.lfo4Amp!=0)output*=tremolo(current.lfo4Amp,rawLfo4);
   // Bypass is exact. Fade in over the first dB so turning the stage on cannot
   // suddenly truncate a high-resonance signal already above the clip threshold.
+#ifdef MEMORYLAB_DRIVE_PROBE
+  if(voiceDriveMix>0 && driveProbe)output=driveProbe(output,voiceDriveGain);
+  else
+#endif
   if(voiceDriveMix>0)output+=(std::clamp(output*voiceDriveGain,-1.,1.)-output)*voiceDriveMix;
 #if MEMORYLAB_EXPERIMENTAL_VOICE_DRIVE
   if(studyDriveEnabled){output*=studyDriveGain;if(std::abs(output)>1)++studyClipped;output=std::clamp(output,-1.,1.);}
@@ -571,6 +575,12 @@ public:
   }
  }
  double motionLanePhase()const{return motionLane.enabled&&!motionWaiting?motionPhase:-1.;}
+#ifdef MEMORYLAB_DRIVE_PROBE
+ double (*driveProbe)(double,double)=nullptr; // Single held voice, fully wet only.
+#endif
+#ifdef MEMORYLAB_QUALITY_PROBE
+ double studyBaseCutoff()const{return current.cutoff;}
+#endif
  std::size_t activeVoices()const{std::size_t n=0;for(const auto&v:voices)n+=v.active;return n;}
  void primeParameters(){current=target;memory.prime(target);wideRunning=false;for(int i=0;i<3;++i)filterWeights[i]=target.filterFamily==i+1?1.:0.;}
  std::size_t heldVoices(int channel=-1)const{std::size_t n=0;for(const auto&v:voices)if(v.active&&v.keyDown&&(channel<0||v.channel==channel))++n;return n;}

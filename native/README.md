@@ -1,5 +1,8 @@
 # Native foundation
 
+Run [cutoff and spectral checks](QUALITY-CHECKS.md) with
+`cmd /c native\check-quality.cmd` on the Windows development machine.
+
 Framework decision: JUCE for the eventual VST3/standalone wrapper and UI, with
 this C++17 DSP independent of JUCE. JUCE has not been downloaded, linked, licensed
 on Holger's behalf or installed in a host by this milestone. Use a pinned JUCE

@@ -1,6 +1,6 @@
 # Memory Lab Study roadmap
 
-## Agreed next order (2026-12-12)
+## Agreed next order (updated 2026-12-19)
 
 1. **0.35 alpha.1 listening check completed on 2026-12-14.** Holger confirmed
    the five-setting transformation and audible Undo in FL Studio. Part 1
@@ -8,9 +8,8 @@
    rejected and prompted a clearer diagnostic in alpha.2.
 2. **Capture and Copy Changes implemented in 0.35 alpha.2.** The automated
    replay checks Parts 1 and 3 across 512 values, excludes a reverted
-   Part 2 edit and leaves output gain out. Next, verify the clipboard in FL.
-   Capture, edit, copy the differences, reload the original patch, paste,
-   preview and compare Apply with Undo.
+   Part 2 edit and leaves output gain out. Holger confirmed on 2026-12-18
+   that he already tested Capture and Copy Changes in FL Studio.
 3. **Relative recipes.** Keep v1 readable. Preview v2 operations such as
    cutoff in octaves, attack in milliseconds and voice drive in dB against
    the destination sound. Define percentage points explicitly for spread.
@@ -19,7 +18,9 @@
    sound. Check that 0% restores it, 100% reproduces the recipe, and repeated
    sweeps introduce no drift. Define switching rules for discrete choices
    and test out-of-range behaviour before offering strengths above 100%.
-5. **Optional colour themes.** Keep the current appearance as the default.
+5. **Per-part playing modes and portamento.** Give each part independent
+   Mono/Poly, Legato and Glide controls. See the playing tests below.
+6. **Optional colour themes.** Keep the current appearance as the default.
 
 Later ideas include a library of reusable transformations, level-matched
 comparisons with Freq Check and Samantha-generated recipes reviewed in the
@@ -27,7 +28,39 @@ same preview. A difference between snapshots records the final settings.
 Determining which changes listeners hear as warmth or movement needs
 separate listening experiments across different starting sounds.
 
+## Per-part playing modes and portamento (planned)
+
+Start with mono note priority and return to held notes, then add legato
+and glide. Keep Poly with Legato and Glide off as the default for new and
+older patches. Preserve the eight-voice budget and existing host parameter
+IDs and order. Save each part's settings with the patch and project.
+
+- **Legato** keeps envelopes running across overlapping notes. A detached
+  note starts a fresh attack. Allow legato without pitch glide.
+- **Glide** moves pitch smoothly between notes. Offer Off, Always and
+  Fingered. Fingered glides only when the keys overlap, independently of
+  whether the envelopes retrigger.
+- **Constant Time** takes the same duration for any interval. **Constant
+  Rate** travels the same number of semitones per second. Compare a
+  semitone with an octave to verify both.
+
+Define polyphonic pitch sources, mono note priority and sustain behaviour
+before implementation. Check repeated notes, interrupted glides, voice
+stealing, arpeggiator output, MPE bends and all-notes-off. Verify that
+switching modes leaves no stuck notes or pitch jumps in other parts.
+
+In FL Studio, layer a gliding mono bass, a poly pad with glide off and a
+legato lead. Solo each part, compare overlapping and detached phrases,
+then save and reopen the project and check the combined performance.
+
 ## Current evidence and remaining work
+
+The [repeatable spectral and cutoff checks](native/QUALITY-CHECKS.md)
+cover held saw tones, both drive stages, filter steps and fast sweeps.
+The offline Voice Drive study on 2026-12-18 reduced off-harmonic power
+in all 36 held-tone cases at both 2× and 4×. Audition 2× first, then
+check delay alignment and polyphonic cost before deciding on an optional
+mode. Fast automation at different host update intervals still needs listening.
 
 The [four-part filter experiment](native/SHARED-FILTER-STUDY.md) found less
 than 1% median time saved per 96 kHz workload. Leave the DSP unchanged.

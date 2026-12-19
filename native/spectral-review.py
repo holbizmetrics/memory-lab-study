@@ -1,13 +1,15 @@
 """Periodic same-bandwidth references separate PWM sidebands from foldback.
 Not a full-patch or perceptual assessment. No changes to production DSP.
 """
-import hashlib,json,subprocess
+import hashlib,json,subprocess,os
+from datetime import datetime
 from pathlib import Path
 import numpy as np
 from scipy.signal import resample
 from scipy.io import wavfile
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'outputs/spectral-review-033-20261211'
+OUT=Path(os.environ.get('MEMORYLAB_REVIEW_DIR',ROOT/'outputs'/datetime.now().strftime('spectral-review-%Y%m%d-%H%M%S-%f')))
+print('Spectral report:',OUT,flush=True)
 OUT.mkdir(exist_ok=False)
 EXE=ROOT/'outputs/spectral-review.exe'
 def db_ratio(error,reference):
@@ -63,3 +65,5 @@ for drive in [0,12,24]:
  r=[x for x in rows if x['drive']==drive]
  print(json.dumps(dict(drive=drive,residual_db_range=[min(x['residual_db'] for x in r),max(x['residual_db'] for x in r)],worst_convergence_db=max(x['convergence_16_32_db'] for x in r))))
 print('Reference convergence:',report['all_references_converged'])
+if not report['all_references_converged']:
+    raise SystemExit('Reference convergence failed')

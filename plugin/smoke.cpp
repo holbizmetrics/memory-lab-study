@@ -19,6 +19,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "expression-checks.hpp" // Tracking ratios, independent velocity response and migration.
 #include "preset-checks.hpp"
 #include "recipe-checks.hpp"
+#include "cutoff-render.hpp"
 #include "lfo2-checks.hpp"
 #include "four-lfo-checks.hpp"
 #include "four-envelope-checks.hpp"
@@ -69,6 +70,10 @@ void arpWrapperTests(){
  std::cout<<"PASS arp wrapper: audio block parity, host BPM/internal/fallback, stop/disable cleanup, state recall and legacy bypass\n";
 }
 int main(int argc,char**argv){try{
+ if(argc==7&&std::string(argv[1])=="--cutoff-render"){
+  juce::ScopedJuceInitialiser_GUI gui;
+  cutoffRender(argv[2],argv[3],std::stoi(argv[4]),std::stoi(argv[5]),argv[6]);return 0;
+ }
  if(argc==2&&std::string(argv[1])=="--recipe-test"){juce::ScopedJuceInitialiser_GUI gui;recipeChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--performance-review"){juce::ScopedJuceInitialiser_GUI gui;performanceReview();return 0;}
  if(argc==2&&std::string(argv[1])=="--filter-modulation-test"){juce::ScopedJuceInitialiser_GUI gui;filterModulationChecks();return 0;}
