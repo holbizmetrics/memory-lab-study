@@ -21,8 +21,8 @@
    rolling Dice over sounding notes. Compare the original 20 ms with
    120 ms on OSC → Tuning, then try independent times in two layers.
    Listen in FL and check recall after reopening the project.
-6. **Per-part playing modes and portamento.** Give each part independent
-   Mono/Poly, Legato and Glide controls. See the playing tests below.
+6. **Per-part playing modes and portamento implemented in 0.36 alpha.2.**
+   Try the layered listening and project recall checks below.
 7. **Optional colour themes.** Keep the current appearance as the default.
 
 Later ideas include a library of reusable transformations, level-matched
@@ -31,30 +31,31 @@ same preview. A difference between snapshots records the final settings.
 Determining which changes listeners hear as warmth or movement needs
 separate listening experiments across different starting sounds.
 
-## Per-part playing modes and portamento (planned)
+## Per-part playing modes and portamento (0.36 alpha.2)
 
 The [downloaded demonstrations](RELIC-INTERVIEW-EVIDENCE.md) show GLIDE
 on the Relic and LEG on its allocator. The timing options and independent
 part behaviour below are Memory Lab design choices.
 
-Start with mono note priority and return to held notes, then add legato
-and glide. Keep Poly with Legato and Glide off as the default for new and
-older patches. Preserve the eight-voice budget and existing host parameter
-IDs and order. Save each part's settings with the patch and project.
+In Parts, open Keyboard Modes. Mono prioritises the last key down and
+returns to the most recently held key when you release it. Poly slides
+from the sounding pitch of the latest voice whose key is still down.
+Always also remembers the previous target across gaps. Pedal sustain alone
+doesn't count as overlap. New and older patches start in Poly with Legato
+and Glide off. Switching Mono/Poly clears the affected part's notes.
 
 - **Legato** keeps envelopes running across overlapping notes. A detached
-  note starts a fresh attack. Allow legato without pitch glide.
-- **Glide** moves pitch smoothly between notes. Offer Off, Always and
+  note starts a fresh attack. Mono supports Legato with glide off.
+- **Glide** moves pitch smoothly between notes. Choose Off, Always or
   Fingered. Fingered glides only when the keys overlap, independently of
   whether the envelopes retrigger.
 - **Constant Time** takes the same duration for any interval. **Constant
   Rate** travels the same number of semitones per second. Compare a
   semitone with an octave to verify both.
 
-Define polyphonic pitch sources, mono note priority and sustain behaviour
-before implementation. Check repeated notes, interrupted glides, voice
-stealing, arpeggiator output, MPE bends and all-notes-off. Verify that
-switching modes leaves no stuck notes or pitch jumps in other parts.
+Check repeated notes, interrupted glides, stealing, arpeggiator output,
+MPE bends and all-notes-off in the host. Verify that switching modes
+leaves no stuck notes or pitch jumps in other parts.
 
 In FL Studio, layer a gliding mono bass, a poly pad with glide off and a
 legato lead. Solo each part, compare overlapping and detached phrases,

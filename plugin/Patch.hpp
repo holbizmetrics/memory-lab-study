@@ -5,17 +5,19 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=30;
+inline constexpr int schemaVersion=31;
 // Explicit user action on the message thread; never reset on editor creation.
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
  for(auto& lane:processor.motionLanes)lane=0;
  for(auto& ms:processor.intervalGlideMs)ms=20;
+ for(auto& word:processor.playingModes)word=MemoryLabProcessor::defaultPlaying;
  processor.disabledParts=0;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 inline juce::String encode(MemoryLabProcessor& processor){
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",schemaVersion);
+ processor.writePlaying(root);
  processor.writeGlides(root);
  processor.writeMotionLanes(root);
  processor.writePartPlayback(root);
@@ -39,6 +41,10 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  const bool oldNoise=oldOscillators||root->getStringAttribute("schemaVersion")=="3";
  std::array<std::uint64_t,4> lanes{};
  std::array<int,4> times{{20,20,20,20}};
+ std::array<int,4> modes{};
+ modes.fill(MemoryLabProcessor::defaultPlaying);
+ if(version>=31&&!MemoryLabProcessor::readPlaying(*root,modes))
+  return juce::Result::fail("Invalid keyboard playing mode.");
  if(version>=30&&!MemoryLabProcessor::readGlides(*root,times))
   return juce::Result::fail("Invalid OSC 2 Glide. Use 0 to 2000 ms.");
  if(version>=28&&!MemoryLabProcessor::readMotionLanes(*root,lanes))
@@ -121,6 +127,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  for(const auto& value:values){auto* p=value.first;p->beginChangeGesture();p->setValueNotifyingHost(value.second);p->endChangeGesture();}
  for(int p=0;p<4;++p)processor.intervalGlideMs[p]=times[p];
  for(int part=0;part<4;++part)processor.motionLanes[part]=lanes[part];
+ for(int p=0;p<4;++p)processor.playingModes[p]=modes[p];
  processor.disabledParts=disabled;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
  return juce::Result::ok();

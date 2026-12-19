@@ -1,6 +1,13 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.36 alpha.1](releases/v0.36.0-alpha.1.md).
+The current instrument is [0.36 alpha.2](releases/v0.36.0-alpha.2.md).
+Open **Parts → Keyboard Modes** and set Part 1 to **Mono**, **Legato**,
+**Fingered**, **Constant time**, 180 ms. Hold C, play G and release G
+while still holding C. The pitch slides back to C on the same envelope.
+Play the keys separately to hear a fresh attack without the slide.
+Each part saves its own settings. Poly with glide off remains the default.
+
+Keyboard glide moves the whole note. For a different effect, try OSC 2 alone.
 On **OSC → Tuning**, set **OSC 2 Glide** to 120 ms, hold a note and
 change **OSC 2 Interval** from 0 to +7. Listen for the second oscillator
 sliding into a fifth while the first holds its pitch. Try it with Dice

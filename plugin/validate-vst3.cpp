@@ -1,5 +1,6 @@
 #include <juce_audio_processors_headless/juce_audio_processors_headless.h>
 #include <iostream>
+#include "../native/playing.hpp"
 #include <stdexcept>
 #include <fstream>
 #include <set>
@@ -16,7 +17,7 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
-  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=30,"capture expects schema 4 through 30 patch");
+  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=31,"capture expects schema 4 through 31 patch");
   juce::MemoryBlock state;p->getStateInformation(state);auto outer=juce::AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()));check(bool(outer),"capture host state XML");
   auto* component=outer->getChildByName("IComponent");check(component!=nullptr,"capture VST3 component state");
   juce::MemoryBlock componentState;check(componentState.fromBase64Encoding(component->getAllSubText()),"capture component decode");
@@ -47,6 +48,14 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
     xml->setAttribute(key,ms);
    }
   }
+  if(schema>=31)for(int part=1;part<=4;++part){
+   const auto key="playingMode"+juce::String(part);
+   if(patch->hasAttribute(key)){
+    const int word=patch->getIntAttribute(key);
+    check(xml->getIntAttribute("version")>=33&&memorylab::Playing::valid(word)&&patch->getStringAttribute(key)==juce::String(word),"unsupported playing mode");
+    xml->setAttribute(key,word);
+   }
+  }
   if(schema>=29&&patch->hasAttribute("disabledParts")){
    check(xml->getIntAttribute("version")>=31,"capture needs a module that supports saved Play");
    xml->setAttribute("disabledParts",patch->getStringAttribute("disabledParts"));
@@ -65,6 +74,11 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   if(schema>=30)for(int part=1;part<=4;++part){
    const auto key="osc2GlideMs"+juce::String(part);
    check(xml->getIntAttribute(key,20)==actual->getIntAttribute(key,20),"capture OSC 2 glide mismatch");
+  }
+  if(schema>=31)for(int part=1;part<=4;++part){
+   const auto key="playingMode"+juce::String(part);
+   const int initial=memorylab::Playing{}.encode();
+   check(xml->getIntAttribute(key,initial)==actual->getIntAttribute(key,initial),"playing mode recall");
   }
   if(schema>=29)check(xml->getStringAttribute("disabledParts")==actual->getStringAttribute("disabledParts"),"capture saved Play mismatch");
   for(auto*want:xml->getChildIterator()){bool matched=false;for(auto*got:actual->getChildIterator())if(got->getStringAttribute("id")==want->getStringAttribute("id")){matched=std::abs(got->getDoubleAttribute("value")-want->getDoubleAttribute("value"))<.001;break;}check(matched,"capture patch state mismatch");}

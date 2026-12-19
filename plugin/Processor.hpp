@@ -42,6 +42,11 @@ public:
  std::array<std::atomic<std::uint64_t>,4> motionLanes{{0,0,0,0}};
  std::array<std::atomic<float>,4> motionPositions{{-1.f,-1.f,-1.f,-1.f}};
  std::array<std::atomic<int>,4> intervalGlideMs{{20,20,20,20}};
+ static constexpr int defaultPlaying=memorylab::Playing{}.encode();
+ std::array<std::atomic<int>,4> playingModes{{defaultPlaying,defaultPlaying,defaultPlaying,defaultPlaying}};
+ void setPlaying(int part,memorylab::Playing mode);
+ void writePlaying(juce::XmlElement&,int skipPart=-1)const;
+ static bool readPlaying(const juce::XmlElement&,std::array<int,4>&);
  void setIntervalGlide(int part,int ms);
  void writeGlides(juce::XmlElement&,int skipPart=-1)const;
  static bool readGlides(const juce::XmlElement&,std::array<int,4>&);

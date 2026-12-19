@@ -56,14 +56,15 @@ public:
  }
  int requestedUnison(int part)const{return unisonSize[part];}
  bool pedalDown(int channel)const{return sustain[channel];}
- NoteResult noteOn(int note,int channel,double velocity){
+ void clearPart(int part){for(auto&s:slots)if(s.active&&s.part==part)s=Slot{};}
+ NoteResult noteOn(int note,int channel,double velocity,unsigned mask=15){
   NoteResult out;
   if(note<0||note>127||channel<0||channel>15||!std::isfinite(velocity))return out;
   if(velocity<=0){noteOff(note,channel);return out;}
   int begin=0;
   for(int part=0;part<4;++part){
    const auto&p=zones[part];const int end=begin+p.voices;
-   if(p.voices&&note>=p.low&&note<=p.high&&(p.channel<0||p.channel==channel)){
+   if((mask&(1u<<part))&&p.voices&&note>=p.low&&note<=p.high&&(p.channel<0||p.channel==channel)){
     const int limit=std::min(unisonSize[part],p.voices);
     const int size=limit>=4?4:limit>=2?2:1;
     // A partially released stack still owns its group of slots.

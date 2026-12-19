@@ -7,6 +7,7 @@
 #include "filter-family.hpp"
 #include "modern-filter.hpp"
 #include "motion-lane.hpp"
+#include "playing.hpp"
 
 namespace memorylab {
 constexpr double pi=3.14159265358979323846;
@@ -136,6 +137,8 @@ public:
  }
 };
 struct Voice {
+ double keyPitch=0,keyStep=0;
+ int keySamples=0;
  double stackPosition=0,stackGain=1,releasedMemberBend=0,releasedMemberPressure=0,releasedMemberTimbre=0;
  std::uint32_t noiseState=1;
  bool active=false,gate=false,postFilterAmp=false;int note=0,channel=0;std::uint64_t age=0;
@@ -396,7 +399,7 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   }
   const double phase1=chosen->phase1,phase2=chosen->phase2;
   const bool replacing=chosen->active;const double oldOutput=chosen->lastOutput;
-  *chosen=Voice{};chosen->active=chosen->gate=true;chosen->note=e.note;chosen->channel=e.channel;
+  *chosen=Voice{};chosen->active=chosen->gate=true;chosen->note=e.note;chosen->keyPitch=e.note;chosen->channel=e.channel;
   chosen->postFilterAmp=target.postFilterAmp;
   chosen->velocity=std::clamp(e.value,0.,1.);chosen->age=++clock;
   chosen->noiseState=std::uint32_t(chosen->age)*747796405u+std::uint32_t(e.note+128*e.channel+1)*2891336453u;
@@ -439,7 +442,11 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   if(current.ampPitch!=0)pitch+=current.ampPitch*ampContour;
   if(current.fltPitch!=0)pitch+=current.fltPitch*filterEnv;
   if(v.stackPosition!=0)pitch+=v.stackPosition*current.unisonDetune;
-  const double f=440*std::exp2((v.note-69)/12.)*std::exp2(pitch/1200),dt=std::min(.45,f/sr);
+  if(v.keySamples>0){
+   if(--v.keySamples==0)v.keyPitch=v.note;
+   else v.keyPitch+=v.keyStep;
+  }
+  const double f=440*std::exp2((v.keyPitch-69)/12.)*std::exp2(pitch/1200),dt=std::min(.45,f/sr);
 #if MEMORYLAB_EXPERIMENTAL_OSCILLATOR_MIX
   const double dt2=std::min(.45,f*std::exp2(studyInterval/12.+current.detune/1200)/sr);
 #else
@@ -495,7 +502,7 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   if(current.lfo4Cutoff!=0)cutoffExponent+=current.lfo4Cutoff*lfo4;
   if(current.env3Cutoff!=0)cutoffExponent+=current.env3Cutoff*env3;
   if(current.env4Cutoff!=0)cutoffExponent+=current.env4Cutoff*env4;
-  if(current.keyTrack!=0)cutoffExponent+=current.keyTrack*(v.note-60)/12.;
+  if(current.keyTrack!=0)cutoffExponent+=current.keyTrack*(v.keyPitch-60)/12.;
   if(motionLane.destination==MotionDestination::cutoff&&motionValue!=0)cutoffExponent+=2*motionValue;
   const double cutoff=std::clamp(current.cutoff*std::exp2(cutoffExponent),30.,std::min(18000.,sr*.4));
   const double resonanceMotion=motionLane.destination==MotionDestination::resonance?2*motionValue:0;
@@ -608,6 +615,33 @@ public:
   if(stackSize>1){voice.stackPosition=2.*member/(stackSize-1)-1.;voice.stackGain=1./stackSize;}
   if(noiseSalt){voice.noiseState^=noiseSalt*2654435761u;if(!voice.noiseState)voice.noiseState=1;}
   return true;
+ }
+ double keyPitch(int slot)const{return voices[slot].keyPitch;}
+ // Select once per chord member group, before replacing any voice.
+ double glideSource(Playing mode,double previous)const{
+  if(mode.glide==Playing::Off)return -1;
+  const Voice* latest=nullptr;
+  for(const auto&v:voices)if(v.active&&v.keyDown&&(!latest||v.age>latest->age))latest=&v;
+  return latest?latest->keyPitch:mode.glide==Playing::Always?previous:-1;
+ }
+ void playKey(int slot,const Event&e,int salt,int size,int member,Playing mode,double source,bool overlap){
+  auto&v=voices[slot];
+  if(mode.mono&&mode.legato&&overlap&&v.active&&v.keyDown){
+   if(mpePitch&&e.channel!=0&&e.channel!=v.channel){
+    bend[e.channel]=bendTarget[e.channel];
+    memberPressure[e.channel]=memberPressureTarget[e.channel];
+    memberTimbre[e.channel]=memberTimbreTarget[e.channel];
+   }
+   // Keep the original attack velocity, phases and envelopes through the phrase.
+   v.note=e.note;v.channel=e.channel;v.age=++clock;
+  }else assignVoice(slot,e,salt,size,member);
+  v.keyPitch=e.note;v.keySamples=0;
+  if(source>=0&&source!=e.note){
+   const double distance=e.note-source;
+   const double duration=mode.ms*(mode.rate?std::abs(distance)/12.:1.);
+   v.keySamples=std::max(1,int(std::round(sr*duration*.001)));
+   v.keyPitch=source;v.keyStep=distance/v.keySamples;
+  }
  }
  struct VoiceStatus{bool active;double level;};
  VoiceStatus voiceStatus(int index)const{
