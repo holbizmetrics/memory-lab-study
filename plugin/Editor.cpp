@@ -260,7 +260,7 @@ public:
 #include "PartPanel.hpp"
 #include "MotionLanePanel.hpp"
 
-class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer {
+class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDragAndDropTarget,private juce::Timer {
  MemoryLabProcessor&processor;PanelLook look;DicePanel dicePanel;PresetPanel presetPanel;PartPanel partPanel;
  MotionLanePanel motionLanePanel;
  juce::TextButton motionLanePage{"SEQUENCE"};
@@ -271,6 +271,38 @@ class MemoryLabEditor::Surface final:public juce::Component,private juce::Timer 
  std::unique_ptr<juce::FileChooser> patchChooser;
  memorylab::PatchLocation patchLocation;
  juce::File patchFile{patchLocation.initialFile()};
+ bool patchHover=false,dropFailed=false;
+ juce::String dropMessage;
+ double dropUntil=0;
+ bool isInterestedInFileDrag(const juce::StringArray& files)override{
+  return !patchChooser&&files.size()==1&&files[0].endsWithIgnoreCase(".mlpatch")
+      &&juce::File::isAbsolutePath(files[0]);
+ }
+ void fileDragEnter(const juce::StringArray& files,int,int)override{
+  patchHover=isInterestedInFileDrag(files);repaint();
+ }
+ void fileDragExit(const juce::StringArray&)override{patchHover=false;repaint();}
+ void filesDropped(const juce::StringArray& files,int,int)override{
+  patchHover=false;repaint();
+  if(!isInterestedInFileDrag(files))return;
+  // Audition without redirecting the user's next SAVE into the drop folder.
+  const juce::File file(files[0]);
+  const auto result=memorylab::patch::load(processor,file);
+  dropFailed=result.failed();
+  dropMessage=dropFailed?result.getErrorMessage():"Loaded "+file.getFileName();
+  dropUntil=juce::Time::getMillisecondCounterHiRes()+(dropFailed?6500.:3500.);
+  repaint();
+ }
+ void paintOverChildren(juce::Graphics&g)override{
+  if(!patchHover&&juce::Time::getMillisecondCounterHiRes()>=dropUntil)return;
+  const auto colour=patchHover||!dropFailed?mint:amber;
+  g.setColour(colour);
+  if(patchHover)g.drawRect(getLocalBounds(),3);
+  g.setColour(juce::Colour(0xff101818));g.fillRoundedRectangle(36,563,848,27,4);
+  g.setColour(colour);g.setFont(juce::Font(juce::FontOptions(15.f)));
+  g.drawText(patchHover?"Drop to replace the whole patch (all parts)":dropMessage,
+             42,563,836,27,juce::Justification::centredLeft,true);
+ }
  void choosePatch(bool saving){
   if(patchChooser)return;
   const auto remembered=patchLocation.initialFile().getParentDirectory();
@@ -428,7 +460,7 @@ public:
   addAndMakeVisible(presetPanel);addAndMakeVisible(presetPage);presetPage.setComponentID("presetPage");presetPage.setTooltip("Browse original starting sounds; explicit load and one-step undo.");presetPage.onClick=[this]{page(11);};addAndMakeVisible(dicePanel);addAndMakeVisible(dicePage);dicePage.setComponentID("dicePage");dicePage.setTooltip("Generate patches with section locks and one-roll undo.");dicePage.onClick=[this]{page(9);};
   addAndMakeVisible(savePatch);addAndMakeVisible(loadPatch);savePatch.setComponentID("savePatch");loadPatch.setComponentID("loadPatch");
   addAndMakeVisible(initPatch);initPatch.setComponentID("initPatch");initPatch.setTooltip("Restore factory sound controls and output, with Shared Drive at zero. Replaces current edits; save first to keep them. Play new notes afterwards. Does not change the patch folder.");initPatch.onClick=[this]{memorylab::patch::initialise(processor);processor.editingPart=0;if(partPanel.onSelect)partPanel.onSelect();};
-  savePatch.setTooltip("Save all sound and arpeggiator controls as a patch.");loadPatch.setTooltip("Load a patch. Stop playback first; DAW automation can override its controls.");
+  savePatch.setTooltip("Save all sound and arpeggiator controls as a patch.");loadPatch.setTooltip("Load or drop one .mlpatch anywhere here to replace all parts. Stop playback first. Automation can override controls.");
   savePatch.onClick=[this]{choosePatch(true);};loadPatch.onClick=[this]{choosePatch(false);};
   for(int i=0;i<8;++i){auto&k=knobs[std::size_t(i)];addAndMakeVisible(k.label);addAndMakeVisible(k.slider);k.label.setJustificationType(juce::Justification::centred);k.label.setColour(juce::Label::textColourId,muted);k.label.setFont(juce::Font(juce::FontOptions(12.f)));k.slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);k.slider.setTextBoxStyle(juce::Slider::TextBoxBelow,false,92,23);k.slider.onDragStart=[this,i]{select(i);};k.slider.onValueChange=[this,i]{if(!binding)select(i);};}
   addAndMakeVisible(output);output.setSliderStyle(juce::Slider::LinearVertical);output.setTextBoxStyle(juce::Slider::TextBoxBelow,false,85,24);output.setName("OUTPUT GAIN");output.setColour(juce::Slider::thumbColourId,mint);output.setColour(juce::Slider::trackColourId,mint);output.setDoubleClickReturnValue(true,.25);outputAttachment=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.state,p.editId("volume"),output);
@@ -466,7 +498,7 @@ public:
  }
  void paint(juce::Graphics&g)override{
   g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
-  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.36a2 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
+  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.36a3 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
   g.setColour(panel);g.fillRoundedRectangle(28,82,866,236,12);g.fillRoundedRectangle(912,82,100,426,12);
   g.setColour(juce::Colour(0xff090f10));g.fillRoundedRectangle(40,94,842,212,7);
   const auto&c=controls()[std::size_t(selected)];g.setColour(isMotion?amber:mint);g.setFont(juce::Font(juce::FontOptions(14.f)));g.drawText(c.name,60,110,285,26,juce::Justification::centredLeft);

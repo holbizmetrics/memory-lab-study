@@ -118,3 +118,36 @@ void patchChecks(){
  auto factory=std::make_unique<MemoryLabProcessor>();check(memorylab::patch::encode(*target)==memorylab::patch::encode(*factory),"INIT did not restore every factory control");
  std::cout<<"PASS patches: all 530 controls roundtrip, atomic file save/load, malformed/unsupported/incomplete/duplicate/unknown/out-of-range values rejected without partial edits.\n";
 }
+
+void patchDropChecks(){
+ using namespace memorylab;
+ auto p=std::make_unique<MemoryLabProcessor>();
+ auto editor=std::unique_ptr<juce::AudioProcessorEditor>(p->createEditor());
+ auto* load=find(*editor,"loadPatch");
+ check(load!=nullptr,"LOAD unavailable");
+ auto* target=dynamic_cast<juce::FileDragAndDropTarget*>(load->getParentComponent());
+ check(target!=nullptr,"surface missing file drop support");
+ juce::TemporaryFile valid(".MLPATCH"),bad(".mlpatch");
+ const juce::StringArray files{valid.getFile().getFullPathName()};
+ set(*p,"cutoff",811);
+ p->setPlaying(2,{true,true,false,Playing::Fingered,222});
+ check(patch::save(*p,valid.getFile()).wasOk(),"drop fixture");
+ const auto expected=patch::encode(*p);
+ patch::initialise(*p);
+ const auto initial=patch::encode(*p);
+ check(initial!=expected&&target->isInterestedInFileDrag(files),"valid drop rejected");
+ target->fileDragEnter(files,20,20);target->fileDragExit(files);
+ for(const auto& ignored:{juce::StringArray{},juce::StringArray{files[0],files[0]},
+                          juce::StringArray{files[0]+".wav"},juce::StringArray{"relative.mlpatch"}}){
+  check(!target->isInterestedInFileDrag(ignored),"invalid drop accepted");
+  target->filesDropped(ignored,20,20);
+ }
+ check(patch::encode(*p)==initial,"hover or ignored drop changed patch");
+ target->fileDragEnter(files,500,300);target->filesDropped(files,500,300);
+ check(patch::encode(*p)==expected,"drop failed to restore whole patch");
+ check(bad.getFile().replaceWithText("<MemoryLabPatch/>"),"invalid drop fixture");
+ target->filesDropped({bad.getFile().getFullPathName()},0,0);
+ target->filesDropped({files[0]+".missing.mlpatch"},0,0);
+ check(patch::encode(*p)==expected,"bad drop changed patch");
+ std::cout<<"Patch drop checks passed."<<std::endl;
+}

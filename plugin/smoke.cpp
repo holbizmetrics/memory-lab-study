@@ -238,6 +238,7 @@ int main(int argc,char**argv){try{
  if(argc==2&&std::string(argv[1])=="--uia-lifecycle-test"){uiaLifecycleChecks();return 0;}
 #endif
  if(argc==2&&std::string(argv[1])=="--automation-test"){automationChecks();return 0;}
+ if(argc==2&&std::string(argv[1])=="--drop-test"){juce::ScopedJuceInitialiser_GUI gui;patchDropChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--patch-test"){patchChecks();return 0;}
  if(argc==3&&std::string(argv[1])=="--check-patch-file"){
   auto p=std::make_unique<MemoryLabProcessor>();

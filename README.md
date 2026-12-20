@@ -1,6 +1,12 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.36 alpha.2](releases/v0.36.0-alpha.2.md).
+The current instrument is [0.36 alpha.3](releases/v0.36.0-alpha.3.md).
+
+Drag one `.mlpatch` file from Explorer onto the instrument. A highlighted
+border means the editor received the drag. Dropping replaces all parts,
+so save edits you want to keep first. The previous SAVE and LOAD folder
+stays selected. If the host intercepts the drag, use **LOAD**.
+
 Open **Parts → Keyboard Modes** and set Part 1 to **Mono**, **Legato**,
 **Fingered**, **Constant time**, 180 ms. Hold C, play G and release G
 while still holding C. The pitch slides back to C on the same envelope.
