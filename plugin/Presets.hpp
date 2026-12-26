@@ -25,6 +25,7 @@ inline const std::vector<Entry>& bank(){
 inline juce::String encode(MemoryLabProcessor&p,int index){
  if(index<0||index>=int(bank().size()))return {};
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",patch::schemaVersion);
+ p.writeSawBanks(root,p.editingPart.load());
  p.writePlaying(root,p.editingPart.load());
  p.writeGlides(root,p.editingPart.load());
  p.writeMotionLanes(root,p.editingPart.load());

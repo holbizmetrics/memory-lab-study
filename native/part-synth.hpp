@@ -103,6 +103,7 @@ public:
   playing[part]=mode;
  }
  double keyPitch(int part,int slot=0)const{return parts[part].keyPitch(slot);}
+ void setSawBanks(int part,int word){if(part>=0&&part<4)parts[part].setSawBanks(word);}
  void setIntervalGlide(int part,int ms){
   if(part>=0&&part<4)parts[part].setIntervalGlide(ms);
  }

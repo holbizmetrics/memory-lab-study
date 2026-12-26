@@ -293,10 +293,31 @@ void MemoryLabProcessor::copyPart(int from,int to){
   destination->setValueNotifyingHost(source->getValue());
   destination->endChangeGesture();
  }
+ sawBanks[to]=sawBanks[from].load();
  playingModes[to]=playingModes[from].load();
  intervalGlideMs[to]=intervalGlideMs[from].load();
  motionLanes[to]=motionLanes[from].load();
  updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+static juce::String sawKey(int p){return "sawBanks"+juce::String(p+1);}
+void MemoryLabProcessor::setSawBanks(int part,int word){
+ if(part>=0&&part<4&&word>=0&&word<9&&sawBanks[part].exchange(word)!=word)
+  updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+void MemoryLabProcessor::writeSawBanks(juce::XmlElement& xml,int skipPart)const{
+ for(int p=0;p<4;++p){
+  const int word=sawBanks[p].load();
+  if(p!=skipPart&&word)xml.setAttribute(sawKey(p),word);
+ }
+}
+bool MemoryLabProcessor::readSawBanks(const juce::XmlElement& xml,std::array<int,4>& words){
+ for(int p=0;p<4;++p){
+  const auto key=sawKey(p);
+  const int value=xml.getIntAttribute(key,0);
+  if(value<0||value>=9||xml.getStringAttribute(key,"0")!=juce::String(value))return false;
+  words[p]=value;
+ }
+ return true;
 }
 static juce::String playingKey(int p){return "playingMode"+juce::String(p+1);}
 void MemoryLabProcessor::setPlaying(int part,memorylab::Playing mode){
@@ -603,6 +624,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  for(int part=0;part<4;++part){
   const auto lane=memorylab::MotionLane::decode(motionLanes[part].load());
   const auto fallback=(part==0?values[38]:partValues[part-1][38])->load();
+  synth.setSawBanks(part,sawBanks[part].load());
   synth.setPlaying(part,memorylab::Playing::decode(playingModes[part].load()));
   synth.setIntervalGlide(part,intervalGlideMs[part].load());
   synth.setMotionLane(part,lane,hostBpm>0?hostBpm:fallback,hostPpq);
@@ -624,9 +646,9 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  events.clear();
 }
 void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
- auto copy=state.copyState();copy.setProperty("version",33,nullptr);
+ auto copy=state.copyState();copy.setProperty("version",34,nullptr);
  if(auto xml=copy.createXml()){
-  writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
+  writeSawBanks(*xml);writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
  }
 }
 void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=0||size>1024*1024)return;if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType())){
@@ -634,6 +656,9 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  unsigned disabled=0;
  std::array<int,4> times{};
  std::array<int,4> modes{};
+ std::array<int,4> banks{};
+ if(xml->getIntAttribute("version")>=34&&!readSawBanks(*xml,banks))return;
+ for(int p=0;p<4;++p)xml->removeAttribute(sawKey(p));
  if(!readPlaying(*xml,modes)||!readGlides(*xml,times)||!readMotionLanes(*xml,lanes)||!readPartPlayback(*xml,disabled))return;
  for(int p=0;p<4;++p)xml->removeAttribute(glideKey(p));
  for(int p=0;p<4;++p)xml->removeAttribute(playingKey(p));
@@ -653,6 +678,7 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
   juce::ValueTree child("PARAM");child.setProperty("id",p->paramID,nullptr);child.setProperty("value",p->convertFrom0to1(p->getDefaultValue()),nullptr);incoming.appendChild(child,nullptr);
  }
  state.replaceState(incoming);
+ for(int p=0;p<4;++p)sawBanks[p]=banks[p];
  for(int p=0;p<4;++p)playingModes[p]=modes[p];
  for(int part=0;part<4;++part)motionLanes[part]=lanes[part];
  for(int p=0;p<4;++p)intervalGlideMs[p]=times[p];

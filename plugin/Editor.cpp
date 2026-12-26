@@ -332,12 +332,23 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
  const auto&controls()const{return pageIndex==25?osc1Pwm:pageIndex==24?filterModControls:pageIndex==22?modernControls:pageIndex==21?oscMix:pageIndex==20?envelopeRoutes:pageIndex==18?env3Controls:pageIndex==19?env4Controls:pageIndex==14?motion3:pageIndex==15?motion3Clock:pageIndex==16?motion4:pageIndex==17?motion4Clock:pageIndex==12?motion2:pageIndex==13?motion2Clock:pageIndex==10?expressionControls:pageIndex==0?voice:pageIndex==8?motionClock:pageIndex==1?motion:pageIndex==2?ampControls:pageIndex==3?filterControls:pageIndex==4?arpControls:pageIndex==5?driveControls:pageIndex==6?oscControls:familyControls;}
  float value(const char*id)const{return processor.state.getRawParameterValue(processor.editId(id))->load();}
  void select(int index){selected=index;for(int i=0;i<8;++i){knobs[std::size_t(i)].slider.getProperties().set("selected",i==selected);knobs[std::size_t(i)].slider.repaint();}repaint();}
+ juce::TextButton sawButtons[2];
+ void refreshSawBanks(){
+  if(!sawButtons[0].isVisible())return;
+  const int word=processor.sawBanks[processor.editingPart.load()].load();
+  for(int i=0;i<2;++i){
+   const int digit=i?word/3:word%3;
+   sawButtons[i].setButtonText("S"+juce::String(i+1)+" x"+juce::String(digit==0?1:digit==1?7:9));
+  }
+ }
  juce::Slider glide;
  void refreshGlide(){
   if(glide.isVisible()&&!glide.isMouseButtonDown())
    glide.setValue(processor.intervalGlideMs[processor.editingPart.load()].load(),juce::dontSendNotification);
  }
  void page(int next){
+  for(auto& b:sawButtons)b.setVisible(next==21);
+  refreshSawBanks();
   glide.setVisible(next==6);
   refreshGlide();
   motionLanePanel.setVisible(next==26);motionLanePage.setVisible(next==23||next==26);
@@ -362,7 +373,7 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
    k.slider.setTooltip(inactive?((id=="filterModEnvProfile"||id=="filterModLfoProfile")?"Profile routes need CLASSIC family or MODERN enabled. Resonance routes work in all families.":id=="modernBandwidth"?"Enable MODERN. Select a profile below LP2 or turn on EXTENDED LP BW.":id=="modernProfile"?"Enable MODERN to edit its profile.":id=="filterFamily"?"Turn MODERN OFF to use FAMILIES.":id=="profile"?"Turn MODERN OFF and select CLASSIC to edit profile.":(id=="lfoRate"||id=="lfo2Rate"||id=="lfo3Rate"||id=="lfo4Rate")?"TEMPO SYNC uses DIVISION instead of FREE RATE.":"Enable TEMPO SYNC to use DIVISION."):c.help);
   }
  }
- void timerCallback()override{refreshGlide();meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();if(motionLanePanel.isVisible())motionLanePanel.refresh();repaint();}
+ void timerCallback()override{refreshSawBanks();refreshGlide();meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();if(motionLanePanel.isVisible())motionLanePanel.refresh();repaint();}
  void filterGraph(juce::Graphics&g,juce::Rectangle<float> area){
   const double q=value("resonance"),p=value("profile");juce::Path curve;
   g.setColour(juce::Colour(0xff263b38));for(int i=0;i<=4;++i){float x=area.getX()+area.getWidth()*i/4;g.drawVerticalLine(int(x),area.getY(),area.getBottom());}for(int i=0;i<=3;++i){float y=area.getY()+area.getHeight()*i/3;g.drawHorizontalLine(int(y),area.getX(),area.getRight());}
@@ -442,6 +453,19 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
 public:
  explicit Surface(MemoryLabProcessor&p):processor(p),dicePanel(p),presetPanel(p),partPanel(p),motionLanePanel(p),keys(p.keyboard,juce::MidiKeyboardComponent::horizontalKeyboard){
   setLookAndFeel(&look);setSize(1040,740);
+  for(int i=0;i<2;++i){
+   auto& button=sawButtons[i];
+   addChildComponent(button);
+   button.setComponentID("sawBank"+juce::String(i+1));
+   button.setName("Oscillator "+juce::String(i+1)+" saw count");
+   button.setTooltip("Click for 1, 7 or 9 saws on new notes. Raise this oscillator's saw level to hear it. More saws use more CPU.");
+   button.onClick=[this,i]{
+    const int p=processor.editingPart.load(),word=processor.sawBanks[p].load();
+    const int step=i?3:1;
+    processor.setSawBanks(p,word+((word/step)%3==2?-2:1)*step);
+    refreshSawBanks();
+   };
+  }
   addChildComponent(glide);
   glide.setComponentID("osc2Glide");
   glide.setName("OSC 2 Glide");
@@ -487,6 +511,7 @@ public:
   motionLanePanel.setBounds(28,82,866,426);motionLanePage.setBounds(300,526,100,30);
   voicePage.setBounds(340,25,68,32);oscPage.setBounds(414,25,52,32);motionPage.setBounds(472,25,70,32);envelopePage.setBounds(548,25,94,32);familyPage.setBounds(648,25,70,32);arpPage.setBounds(724,25,52,32);drivePage.setBounds(782,25,76,32);ampPage.setBounds(300,526,130,30);filterPage.setBounds(440,526,130,30);
   extendedLowPass.setBounds(727,526,165,30);filterModRoutesPage.setBounds(580,526,130,30);filterFamiliesPage.setBounds(300,526,130,30);modernFilterPage.setBounds(440,526,130,30);
+  for(int i=0;i<2;++i)sawButtons[i].setBounds(720+i*90,526,84,30);
   glide.setBounds(802,526,92,30);
   oscTuningPage.setBounds(300,526,130,30);oscMixPage.setBounds(440,526,130,30);osc1PwmPage.setBounds(580,526,130,30);
   envelopeRoutesPage.setBounds(780,526,110,30);
@@ -498,7 +523,7 @@ public:
  }
  void paint(juce::Graphics&g)override{
   g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
-  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.36a3 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
+  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.37a1 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
   g.setColour(panel);g.fillRoundedRectangle(28,82,866,236,12);g.fillRoundedRectangle(912,82,100,426,12);
   g.setColour(juce::Colour(0xff090f10));g.fillRoundedRectangle(40,94,842,212,7);
   const auto&c=controls()[std::size_t(selected)];g.setColour(isMotion?amber:mint);g.setFont(juce::Font(juce::FontOptions(14.f)));g.drawText(c.name,60,110,285,26,juce::Justification::centredLeft);

@@ -1,6 +1,12 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.36 alpha.3](releases/v0.36.0-alpha.3.md).
+The current instrument is [0.37 alpha.1](releases/v0.37.0-alpha.1.md).
+
+On **OSC → MIX**, raise the saw levels and click **S1** or **S2** to cycle
+between 1, 7 and 9 saws per oscillator. Hold a chord while changing the
+count, then play a new note. Each voice keeps the count it started with.
+The eight voices are shared, so a new note can still steal a busy voice.
+Save a full patch to keep the selections for all four parts.
 
 Drag one `.mlpatch` file from Explorer onto the instrument. A highlighted
 border means the editor received the drag. Dropping replaces all parts,

@@ -136,22 +136,6 @@ public:
   return value;
  }
 };
-struct Voice {
- double keyPitch=0,keyStep=0;
- int keySamples=0;
- double stackPosition=0,stackGain=1,releasedMemberBend=0,releasedMemberPressure=0,releasedMemberTimbre=0;
- std::uint32_t noiseState=1;
- bool active=false,gate=false,postFilterAmp=false;int note=0,channel=0;std::uint64_t age=0;
- double phase1=0,phase2=.17,env=0,velocity=0,elapsed=0,releaseStep=0;
- ClassicFilter filter;
- FilterFamily extendedFilter;
- ModernFilter modernFilter;bool modernRunning=false;
-#if MEMORYLAB_EXPERIMENTAL_FILTER_FAMILY
- StudyFilterFamily studyFilter;
-#endif
- FilterEnvelope filterEnv,ampEnv,env3,env4;double lfoPhase=0,lfo2Phase=0,lfo3Phase=0,lfo4Phase=0;
- bool keyDown=false;double lastOutput=0,transitionValue=0;int transitionLeft=0;
-};
 inline double blep(double t,double dt){
  if(t<dt){t/=dt;return t+t-t*t-1;}
  if(t>1-dt){t=(t-1)/dt;return t*t+t+t+1;}
@@ -188,9 +172,85 @@ public:
   // harmonic-count boundaries; highest bank stays fixed after its fade-in.
   return lookup(level-1,phase)*(1-blend)+lookup(level,phase)*blend;
  }
+ // Study path only. Keep the prepared bank alive and stationary. Refresh
+ // the view whenever dt changes. The caller wraps phase into [0,1).
+ struct FixedSaw {
+  const float* low;
+  const float* high;
+  double blend;
+  double sample(double phase)const{
+   const double index=phase*size;
+   const int i=int(index),j=(i+1)%size;
+   const double t=index-i,u=1-t;
+   const double a=low[i]*u+low[j]*t;
+   const double b=high[i]*u+high[j]*t;
+   return a*(1-blend)+b*blend;
+  }
+ };
+ FixedSaw fixedSaw(double dt)const & {
+  const double octave=std::log2(std::max(1.,.45/dt));
+  const int level=std::min(levels-1,int(octave));
+  const auto* high=tables[level].data();
+  if(level==0)return {high,high,0};
+  return {tables[level-1].data(),high,std::clamp(octave-level,0.,1.)};
+ }
+ FixedSaw fixedSaw(double)const && = delete;
  double pulse(double phase,double dt,double width)const{return saw(phase-width,dt)-saw(phase,dt);}
 };
+// The central saw retains the original phase. Satellites use a symmetric
+// +/-18-cent spread. Cache only identical increments; pitch remains audio-rate.
+struct SawStack {
+ int extra=0;
+ double lastStep=-1;
+ const OscillatorBank* owner=nullptr;
+ std::array<double,8> phases{},steps{},ratios{};
+ std::array<OscillatorBank::FixedSaw,8> views{};
+ void start(int code,double phase){
+  extra=code==1?6:code==2?8:0;
+  lastStep=-1;
+  for(int i=0;i<extra;++i){
+   const double x=(i%2?1.:-1.)*(1+i/2)/(extra/2);
+   ratios[i]=std::exp2(x*18/1200);
+   const double p=phase+(i+1)*.61803398875;
+   phases[i]=p-std::floor(p);
+  }
+ }
+ double sample(const OscillatorBank& bank,double phase,double dt){
+  double sum=bank.saw(phase,dt);
+  if(!extra)return sum;
+  if(dt!=lastStep||owner!=&bank){
+   lastStep=dt;owner=&bank;
+   for(int i=0;i<extra;++i){
+    steps[i]=std::min(.45,dt*ratios[i]);
+    views[i]=bank.fixedSaw(steps[i]);
+   }
+  }
+  for(int i=0;i<extra;++i){
+   sum+=views[i].sample(phases[i]);
+   phases[i]+=steps[i];if(phases[i]>=1)phases[i]-=1;
+  }
+  return sum/(extra+1);
+ }
+};
+struct Voice {
+ SawStack saw1,saw2;
+ double keyPitch=0,keyStep=0;
+ int keySamples=0;
+ double stackPosition=0,stackGain=1,releasedMemberBend=0,releasedMemberPressure=0,releasedMemberTimbre=0;
+ std::uint32_t noiseState=1;
+ bool active=false,gate=false,postFilterAmp=false;int note=0,channel=0;std::uint64_t age=0;
+ double phase1=0,phase2=.17,env=0,velocity=0,elapsed=0,releaseStep=0;
+ ClassicFilter filter;
+ FilterFamily extendedFilter;
+ ModernFilter modernFilter;bool modernRunning=false;
+#if MEMORYLAB_EXPERIMENTAL_FILTER_FAMILY
+ StudyFilterFamily studyFilter;
+#endif
+ FilterEnvelope filterEnv,ampEnv,env3,env4;double lfoPhase=0,lfo2Phase=0,lfo3Phase=0,lfo4Phase=0;
+ bool keyDown=false;double lastOutput=0,transitionValue=0;int transitionLeft=0;
+};
 class Synth {
+ int sawBanks=0;
  MotionLane motionLane;
  int intervalGlideMs=20;
  double intervalStep=1;
@@ -407,6 +467,8 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   chosen->filterEnv.noteOn(target.filterEnvelopeShape);chosen->ampEnv.noteOn(target.ampEnvelope);chosen->env3.noteOn(target.env3Shape);chosen->env4.noteOn(target.env4Shape);
   chosen->keyDown=true;if(replacing){chosen->transitionLeft=int(sr*.005);chosen->transitionValue=oldOutput;}
   if(!target.retrigger){chosen->phase1=phase1;chosen->phase2=phase2;}
+  chosen->saw1.start(sawBanks%3,chosen->phase1);
+  chosen->saw2.start(sawBanks/3,chosen->phase2);
  }
  double voiceTick(Voice& v){
   const double phase=target.lfoRetrigger?v.lfoPhase:freeLfoPhase;
@@ -452,7 +514,7 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
 #else
   const double dt2=std::min(.45,f*std::exp2(current.osc2Interval/12.+current.detune/1200)/sr);
 #endif
-  double saw=bank.saw(v.phase1,dt);
+  double saw=v.saw1.sample(bank,v.phase1,dt);
   double width=current.pulseWidth+current.pwmLfo*lfo;if(current.lfo2Pwm!=0)width+=current.lfo2Pwm*lfo2;if(current.lfo3Pwm!=0)width+=current.lfo3Pwm*lfo3;if(current.lfo4Pwm!=0)width+=current.lfo4Pwm*lfo4;
   if(current.env3Pwm!=0)width+=current.env3Pwm*env3;
   if(current.env4Pwm!=0)width+=current.env4Pwm*env4;
@@ -465,7 +527,7 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
     if(current.osc1PwmDepth[route]!=0)width1+=current.osc1PwmDepth[route]*sources[route];
    pulse1=bank.pulse(v.phase1,dt,std::clamp(width1,.1,.9));
   }
-  const double saw2=current.osc2SawLevel>0?bank.saw(v.phase2,dt2):0;
+  const double saw2=(current.osc2SawLevel>0||v.saw2.extra)?v.saw2.sample(bank,v.phase2,dt2):0;
   v.phase1+=dt;v.phase1-=std::floor(v.phase1);v.phase2+=dt2;v.phase2-=std::floor(v.phase2);
   v.env=ampContour;if(!v.gate&&v.env<1e-8){v.active=false;return 0;}
   const double ampVelocity=current.ampVelocity==1?v.velocity:1-current.ampVelocity+current.ampVelocity*v.velocity;
@@ -573,6 +635,7 @@ public:
  void reset(){intervalGlideMs=20;setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};motionLane={};motionPhase=motionIncrement=motionValue=0;motionWaiting=false;}
  // Called after block parameter dispatch. A custom glide starts from the
  // sounding pitch, never from a stale patch interval on an idle instrument.
+ void setSawBanks(int word){if(word>=0&&word<9)sawBanks=word;}
  void setIntervalGlide(int ms){
   ms=std::clamp(ms,0,2000);
   if(intervalGlideMs!=ms){

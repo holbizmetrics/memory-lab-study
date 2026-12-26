@@ -17,7 +17,7 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
-  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=31,"capture expects schema 4 through 31 patch");
+  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=32,"capture expects schema 4 through 32 patch");
   juce::MemoryBlock state;p->getStateInformation(state);auto outer=juce::AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()));check(bool(outer),"capture host state XML");
   auto* component=outer->getChildByName("IComponent");check(component!=nullptr,"capture VST3 component state");
   juce::MemoryBlock componentState;check(componentState.fromBase64Encoding(component->getAllSubText()),"capture component decode");
@@ -48,6 +48,14 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
     xml->setAttribute(key,ms);
    }
   }
+  if(schema>=32)for(int part=1;part<=4;++part){
+   const auto key="sawBanks"+juce::String(part);
+   if(patch->hasAttribute(key)){
+    const int word=patch->getIntAttribute(key);
+    check(xml->getIntAttribute("version")>=34&&word>=0&&word<9&&patch->getStringAttribute(key)==juce::String(word),"unsupported saw banks");
+    xml->setAttribute(key,word);
+   }
+  }
   if(schema>=31)for(int part=1;part<=4;++part){
    const auto key="playingMode"+juce::String(part);
    if(patch->hasAttribute(key)){
@@ -67,6 +75,10 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   auto* restoredComponent=restoredOuter->getChildByName("IComponent");check(restoredComponent!=nullptr,"capture restored component");
   check(componentState.fromBase64Encoding(restoredComponent->getAllSubText()),"capture restored decode");
   auto actual=juce::AudioProcessor::getXmlFromBinary(componentState.getData(),int(componentState.getSize()));check(bool(actual),"capture restored processor state");
+  if(schema>=32)for(int part=1;part<=4;++part){
+   const auto key="sawBanks"+juce::String(part);
+   check(xml->getIntAttribute(key,0)==actual->getIntAttribute(key,0),"capture saw banks mismatch");
+  }
   if(schema>=28)for(int part=1;part<=4;++part){
    const auto key="motionLane"+juce::String(part);
    check(xml->getStringAttribute(key)==actual->getStringAttribute(key),"capture motion lane mismatch");

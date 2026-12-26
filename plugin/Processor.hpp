@@ -42,6 +42,11 @@ public:
  std::array<std::atomic<std::uint64_t>,4> motionLanes{{0,0,0,0}};
  std::array<std::atomic<float>,4> motionPositions{{-1.f,-1.f,-1.f,-1.f}};
  std::array<std::atomic<int>,4> intervalGlideMs{{20,20,20,20}};
+ // Base three: OSC 1 is the low digit, OSC 2 the high digit (1/7/9 saws).
+ std::array<std::atomic<int>,4> sawBanks{{0,0,0,0}};
+ void setSawBanks(int part,int word);
+ void writeSawBanks(juce::XmlElement&,int skipPart=-1)const;
+ static bool readSawBanks(const juce::XmlElement&,std::array<int,4>&);
  static constexpr int defaultPlaying=memorylab::Playing{}.encode();
  std::array<std::atomic<int>,4> playingModes{{defaultPlaying,defaultPlaying,defaultPlaying,defaultPlaying}};
  void setPlaying(int part,memorylab::Playing mode);
