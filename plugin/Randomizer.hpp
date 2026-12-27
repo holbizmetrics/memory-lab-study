@@ -35,7 +35,22 @@ inline bool undo(MemoryLabProcessor&p){
  if(!canUndo(p))return false;
  const auto before=p.randomizerSession.beforeRoll;
  if(patch::apply(p,before).failed())return false;
+ p.randomizerSession.history.followUndo(before);
  p.randomizerSession.beforeRoll.clear();p.randomizerSession.afterRoll.clear();return true;
+}
+inline bool recall(MemoryLabProcessor&p,int index){
+ auto& session=p.randomizerSession;
+ auto& history=session.history;
+ if(index<0||index>history.last())return false;
+ const auto current=patch::encode(p);
+ const auto target=history.entries[std::size_t(index)].patch;
+ if(current!=target && patch::apply(p,target).failed())return false;
+ const bool edited=current!=history.entries[std::size_t(history.cursor)].patch;
+ history.cursor=index;
+ if(edited&&current!=target)history.append(DiceHistory::Kind::edit,current);
+ session.beforeRoll.clear();session.afterRoll.clear();
+ p.presetSession.beforeLoad.clear();p.presetSession.afterLoad.clear();
+ return true;
 }
 // Only explicit UI/offline calls. No random generation or XML work on audio thread.
 inline bool roll(MemoryLabProcessor&p,std::uint32_t seed){
@@ -78,6 +93,11 @@ inline bool roll(MemoryLabProcessor&p,std::uint32_t seed){
  if(values.empty())return false;
  const auto before=patch::encode(p);
  for(const auto&v:values){v.first->beginChangeGesture();v.first->setValueNotifyingHost(v.second);v.first->endChangeGesture();}
- p.updateHostDisplay();p.randomizerSession.beforeRoll=before;p.randomizerSession.afterRoll=patch::encode(p);return true;
+ p.updateHostDisplay();
+ auto& session=p.randomizerSession;
+ session.beforeRoll=before;
+ session.afterRoll=patch::encode(p);
+ session.history.record(before,session.afterRoll);
+ return true;
 }
 }

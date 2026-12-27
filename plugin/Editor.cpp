@@ -481,7 +481,7 @@ public:
   addChildComponent(motionLanePanel);addChildComponent(motionLanePage);
   motionLanePage.setComponentID("motionLanePage");motionLanePage.onClick=[this]{page(26);};
   motionLanePanel.onSelect=partPanel.onSelect;
-  addAndMakeVisible(presetPanel);addAndMakeVisible(presetPage);presetPage.setComponentID("presetPage");presetPage.setTooltip("Browse original starting sounds; explicit load and one-step undo.");presetPage.onClick=[this]{page(11);};addAndMakeVisible(dicePanel);addAndMakeVisible(dicePage);dicePage.setComponentID("dicePage");dicePage.setTooltip("Generate patches with section locks and one-roll undo.");dicePage.onClick=[this]{page(9);};
+  addAndMakeVisible(presetPanel);addAndMakeVisible(presetPage);presetPage.setComponentID("presetPage");presetPage.setTooltip("Browse original starting sounds; explicit load and one-step undo.");presetPage.onClick=[this]{page(11);};addAndMakeVisible(dicePanel);addAndMakeVisible(dicePage);dicePage.setComponentID("dicePage");dicePage.setTooltip("Roll sounds and browse the last 32 rolls.");dicePage.onClick=[this]{page(9);};
   addAndMakeVisible(savePatch);addAndMakeVisible(loadPatch);savePatch.setComponentID("savePatch");loadPatch.setComponentID("loadPatch");
   addAndMakeVisible(initPatch);initPatch.setComponentID("initPatch");initPatch.setTooltip("Restore factory sound controls and output, with Shared Drive at zero. Replaces current edits; save first to keep them. Play new notes afterwards. Does not change the patch folder.");initPatch.onClick=[this]{memorylab::patch::initialise(processor);processor.editingPart=0;if(partPanel.onSelect)partPanel.onSelect();};
   savePatch.setTooltip("Save all sound and arpeggiator controls as a patch.");loadPatch.setTooltip("Load or drop one .mlpatch anywhere here to replace all parts. Stop playback first. Automation can override controls.");
@@ -523,7 +523,7 @@ public:
  }
  void paint(juce::Graphics&g)override{
   g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
-  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.37a1 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
+  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("0.38a1 / PART "+juce::String(processor.editingPart.load()+1),233,29,101,20,juce::Justification::centredLeft);
   g.setColour(panel);g.fillRoundedRectangle(28,82,866,236,12);g.fillRoundedRectangle(912,82,100,426,12);
   g.setColour(juce::Colour(0xff090f10));g.fillRoundedRectangle(40,94,842,212,7);
   const auto&c=controls()[std::size_t(selected)];g.setColour(isMotion?amber:mint);g.setFont(juce::Font(juce::FontOptions(14.f)));g.drawText(c.name,60,110,285,26,juce::Justification::centredLeft);
@@ -545,7 +545,7 @@ public:
   g.setColour(juce::Colour(0xff30443b));g.fillRoundedRectangle(924,495,76,4,2);g.setColour(meter>.95f?amber:mint);g.fillRoundedRectangle(924,495,76*juce::jlimit(0.f,1.f,meter),4,2);
   if(glide.isVisible()){g.setColour(mint);g.drawText("OSC 2 GLIDE",714,526,85,30,juce::Justification::centred);}
   if(!motionLanePage.isVisible()){
-   g.setColour(muted);g.drawText(pageIndex==11?"SOUNDS / BROWSE / LOAD / UNDO":pageIndex==9?"DICE / LOCK SECTIONS / UNDO LAST ROLL":(pageIndex==6||pageIndex==21||pageIndex==25||pageIndex==7||pageIndex==22||pageIndex==24)?"":pageIndex==5?"VOICE DRIVE / VOICE MIX / SHARED MEMORY DRIVE":pageIndex==4?"FIRST NOTE STARTS THE CLOCK / PEDAL HOLDS NOTES":isMotion?"":(pageIndex==0||pageIndex==10)?"Velocity / keyboard / pressure":isEnvelope?"":"SOURCES   /   FILTER   /   MEMORY DRIVE",(pageIndex==0||pageIndex==10)?600:(isEnvelope||isMotion)?780:320,531,(isEnvelope||isMotion||pageIndex==0||pageIndex==10)?290:570,22,juce::Justification::centredLeft);
+   g.setColour(muted);g.drawText(pageIndex==11?"SOUNDS / BROWSE / LOAD / UNDO":pageIndex==9?"DICE / LOCK SECTIONS / HISTORY":(pageIndex==6||pageIndex==21||pageIndex==25||pageIndex==7||pageIndex==22||pageIndex==24)?"":pageIndex==5?"VOICE DRIVE / VOICE MIX / SHARED MEMORY DRIVE":pageIndex==4?"FIRST NOTE STARTS THE CLOCK / PEDAL HOLDS NOTES":isMotion?"":(pageIndex==0||pageIndex==10)?"Velocity / keyboard / pressure":isEnvelope?"":"SOURCES   /   FILTER   /   MEMORY DRIVE",(pageIndex==0||pageIndex==10)?600:(isEnvelope||isMotion)?780:320,531,(isEnvelope||isMotion||pageIndex==0||pageIndex==10)?290:570,22,juce::Justification::centredLeft);
   }
   g.drawText("Drag to edit    |    Double-click to restore a control    |    Click a value to type",40,567,970,20,juce::Justification::centredLeft);
   g.drawText(juce::String(processor.voiceCount.load())+" / 8 VOICES",34,704,180,20,juce::Justification::centredLeft);g.drawText("ORIGINAL SUBTRACTIVE INSTRUMENT STUDY",420,704,590,20,juce::Justification::centredRight);

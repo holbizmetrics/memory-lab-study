@@ -1,6 +1,12 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.37 alpha.1](releases/v0.37.0-alpha.1.md).
+The current instrument is [0.38 alpha.1](releases/v0.38.0-alpha.1.md).
+
+Rolled past a sound you liked? Open **DICE** and click **PREV**.
+**NEXT** moves forward, **START** recalls the patch from before the first
+roll and **LATEST** takes you to the newest roll or edit. **SAVE**
+writes the current sound as a full patch. [Dice history](plugin/RANDOMIZER.md)
+lasts for the lifetime of this instrument instance.
 
 On **OSC → MIX**, raise the saw levels and click **S1** or **S2** to cycle
 between 1, 7 and 9 saws per oscillator. Hold a chord while changing the

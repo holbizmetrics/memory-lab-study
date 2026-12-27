@@ -124,6 +124,7 @@ void randomizerChecks(){
   view.reset(multi->createEditor());
   button("dicePage")->onClick();
   check(button("diceMultiPart")->getToggleState()&&button("diceTargetPart3")->getToggleState(),"selection lost after editor reopen");
+  check(button("dicePrevious")->isEnabled()&&!button("diceNext")->isEnabled(),"history position lost after editor reopen");
   button("diceSelectAll")->onClick();
   check(multi->randomizerSession.selectedParts==std::array<bool,4>{true,true,true,true},"select all failed");
   toggle("diceMultiPart",false);toggle("diceMultiPart",true);
@@ -140,7 +141,68 @@ void randomizerChecks(){
   toggle("diceMultiPart",false);
   button("rollPatch")->onClick();
   check(value("drive")==7&&value("part2__drive")==0&&value("part3__voiceDrive")==9&&value("part4__voiceDrive")==6,"switching off multi-part did not restore single-part scope");
+  const auto lastRoll=memorylab::patch::encode(*multi);
+  button("dicePrevious")->onClick();
+  check(button("diceNext")->isEnabled()&&!button("undoRoll")->isEnabled(),"history navigation retained stale undo");
+  button("diceNext")->onClick();
+  check(memorylab::patch::encode(*multi)==lastRoll,"next did not replay last roll");
+  button("diceStart")->onClick();
+  check(memorylab::patch::encode(*multi)==before&&!button("dicePrevious")->isEnabled(),"start did not restore initial sound");
+  button("diceLatest")->onClick();
+  check(memorylab::patch::encode(*multi)==lastRoll,"latest did not return to last roll");
   std::cout<<"PASS multi-part Dice: selected parts, protected host parameters, locks, bypass, all/invert, and one-roll undo\n";
+ }
+ {
+  using namespace memorylab;
+  auto synth=std::make_unique<MemoryLabProcessor>();
+  auto& session=synth->randomizerSession;
+  auto& h=session.history;
+  auto sound=[&]{return patch::encode(*synth);};
+  const auto start=sound();
+  session.locked.fill(true);
+  check(!randomizer::roll(*synth,7)&&h.entries.empty(),"no-op created history");
+  session.locked.fill(false);
+  check(randomizer::roll(*synth,7),"first history roll");
+  const auto first=sound();
+  set(*synth,"arpOn",1);
+  set(*synth,"part4__volume",.31f);
+  synth->setSawBanks(2,8);
+  synth->setPlaying(1,Playing{true,true,false,Playing::Fingered,100});
+  synth->setIntervalGlide(3,120);
+  MotionLane lane;lane.enabled=true;synth->setMotionLane(1,lane);
+  synth->togglePartPlayback(2);
+  const auto edit=sound();
+  check(!randomizer::recall(*synth,-1)&&!randomizer::recall(*synth,2)&&sound()==edit,"invalid history request");
+  check(randomizer::recall(*synth,0)&&sound()==start&&h.edits==1,"recall lost starting sound or edits");
+  check(randomizer::recall(*synth,1)&&sound()==first,"first roll lost after editing");
+  check(randomizer::recall(*synth,h.last())&&sound()==edit,"full patch edits did not survive navigation");
+  set(*synth,"arpBpm",87);
+  const auto beforeRoll=sound();
+  check(randomizer::roll(*synth,18)&&h.edits==2,"pre-roll edits not protected");
+  check(randomizer::undo(*synth)&&sound()==beforeRoll&&h.label()=="EDIT 2","history cursor after undo");
+  check(randomizer::recall(*synth,1)&&randomizer::roll(*synth,19),"branch roll");
+  check(randomizer::undo(*synth)&&sound()==first&&h.cursor==1,"undo branch did not return to its origin");
+  check(randomizer::recall(*synth,h.last()-1)&&h.label()=="ROLL 2","branch discarded later sound");
+  for(unsigned i=0;i<32;++i){
+   set(*synth,"arpBpm",float(110+i));
+   check(randomizer::roll(*synth,100+i),"history stress roll");
+  }
+  check(h.entries.size()==65&&h.entries.front().patch==start&&h.label()=="ROLL 35","history capacity or pin");
+  check(h.entries[1].kind==DiceHistory::Kind::edit&&h.entries[2].number==4,"wrong eviction order");
+  const auto oldestEdit=h.entries[1].patch;
+  set(*synth,"arpBpm",174);
+  const auto rescued=sound();
+  check(randomizer::recall(*synth,1)&&sound()==oldestEdit&&h.cursor==1,"evicted target during recall");
+  check(randomizer::recall(*synth,h.last())&&sound()==rescued&&h.entries.size()==65,"edited sound lost at capacity");
+  check(randomizer::recall(*synth,2),"oldest roll recall");
+  const auto oldestRoll=sound();
+  check(randomizer::roll(*synth,501)&&randomizer::undo(*synth)&&sound()==oldestRoll,"undo after eviction");
+  check(h.entries[std::size_t(h.cursor)].patch==oldestRoll,"cursor lost evicted roll");
+  juce::MemoryBlock state;synth->getStateInformation(state);
+  auto other=std::make_unique<MemoryLabProcessor>();
+  other->setStateInformation(state.getData(),int(state.getSize()));
+  check(other->randomizerSession.history.entries.empty(),"project leaked session history");
+  std::cout<<"PASS Dice history: pinned start, full recall, edits, branching, bounded eviction, independent instances\n";
  }
  // Render an ensemble of seeded patches with drive bypassed: finite, audible fixtures.
  auto audioProcessor=std::make_unique<MemoryLabProcessor>();audioProcessor->prepareToPlay(48000,512);set(*audioProcessor,"drive",0);set(*audioProcessor,"depth",0);

@@ -4,6 +4,31 @@ DICE below the output section opens a patch generator. ROLL NEW SOUND varies
 unlocked sections; UNDO ROLL restores the whole patch from immediately before the
 last roll. SAVE a result as a normal `.mlpatch`. No automatic files are created.
 
+## History in 0.38
+
+Roll twice, then click **PREV** to hear the first roll again. Use **NEXT**
+to compare. The amber label shows the last history entry you visited.
+**START** returns to the sound before the first successful roll in this
+instance. **LATEST** recalls the newest entry. Rolling from an earlier
+entry adds a new roll at the end and keeps the intervening sounds.
+
+If you change a sound, browsing away or rolling again keeps your changed
+patch as a numbered **EDIT** at the end of the list. For example, turn
+cutoff down, click **START**, then **LATEST** to hear your edit again.
+**UNDO ROLL** returns to the sound just before a roll, even if you rolled
+from the middle of the list. History still retains the roll.
+
+History keeps the starting sound plus up to 32 rolls and 32 edits.
+At capacity a new entry replaces the oldest entry of the same type,
+preserving the entry being recalled. History survives closing the editor.
+Removing the instance or reopening a project starts a fresh history.
+Use **SAVE** to keep a favourite as a full `.mlpatch`.
+
+Recall applies all four parts, Play settings, motion lanes, playing modes,
+saw banks, glide, global ARP and output levels. Locks affect generation only.
+Temporary mute, solo, part selection and Dice options stay as set.
+Stop conflicting automation and play fresh notes when comparing sounds.
+
 ## Multi-part Dice in 0.30
 
 With **MULTI-PART** off, **ROLL NEW SOUND** rolls the part you are editing.
@@ -50,8 +75,8 @@ Release held notes and play again after a roll: existing envelopes remain latche
 
 Locks, the bypass checkbox and one-roll undo live in the instrument instance and survive editor
 close/reopen. They are not host sound parameters and are not saved into patches
-or projects. A new instance starts unlocked. Only the latest roll is undoable;
-there is no multi-step history or redo. Changing sound controls after a roll
+or projects. A new instance starts unlocked. Only the latest roll is undoable
+with **UNDO ROLL**. Browsing history or changing sound controls after a roll
 invalidates undo, so it cannot overwrite those later edits. INIT, load or host
 automation changes can invalidate it too. Unchanged settings do not invalidate it.
 If every section is locked, rolling is disabled unless BYPASS DRIVES would change
