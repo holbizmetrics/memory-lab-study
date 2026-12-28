@@ -83,6 +83,9 @@ public:
  static constexpr int defaultArp=memorylab::PartArp{}.encode();
  std::array<std::atomic<int>,4> partArps{{defaultArp,defaultArp,defaultArp,defaultArp}};
  std::array<std::atomic<int>,4> localSteps{{0,0,0,0}};
+ std::array<memorylab::AtomicPattern,4> patterns;
+ void setPattern(int part,const memorylab::ArpPattern&);
+ static bool readPatterns(const juce::XmlElement&,memorylab::ArpPatterns&);
  void setPartArp(int part,int word);
  void writePartArps(juce::XmlElement&)const;
  static bool readPartArps(const juce::XmlElement&,std::array<int,4>&);
@@ -92,8 +95,9 @@ private:
   std::vector<float> values;
   int localArp,saws,playing,interval;
   std::uint64_t motion;
+  memorylab::ArpPattern pattern;
   bool operator==(const PartSound& s)const{
-   return values==s.values && localArp==s.localArp && saws==s.saws && playing==s.playing
+   return pattern==s.pattern && values==s.values && localArp==s.localArp && saws==s.saws && playing==s.playing
        && interval==s.interval && motion==s.motion;
   }
  };

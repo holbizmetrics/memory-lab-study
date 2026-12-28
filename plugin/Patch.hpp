@@ -5,7 +5,7 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=33;
+inline constexpr int schemaVersion=34;
 // Explicit user action on the message thread; never reset on editor creation.
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
@@ -14,6 +14,7 @@ inline void initialise(MemoryLabProcessor& processor){
  for(auto& word:processor.playingModes)word=MemoryLabProcessor::defaultPlaying;
  for(auto& bank:processor.sawBanks)bank=0;
  for(auto& arp:processor.partArps)arp=MemoryLabProcessor::defaultArp;
+ for(auto& a:processor.patterns)a.store({});
  processor.disabledParts=0;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
 }
@@ -48,6 +49,9 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  std::array<int,4> modes{};
  std::array<int,4> banks{};
  std::array<int,4> local{};local.fill(MemoryLabProcessor::defaultArp);
+ ArpPatterns rhythms;
+ if(version>=34&&!MemoryLabProcessor::readPatterns(*root,rhythms))
+  return juce::Result::fail("Invalid part rhythm.");
  if(version>=33&&!MemoryLabProcessor::readPartArps(*root,local))
   return juce::Result::fail("Invalid part arpeggiator settings.");
  if(version>=32&&!MemoryLabProcessor::readSawBanks(*root,banks))
@@ -137,6 +141,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  for(const auto& value:values){auto* p=value.first;p->beginChangeGesture();p->setValueNotifyingHost(value.second);p->endChangeGesture();}
  for(int p=0;p<4;++p)processor.intervalGlideMs[p]=times[p];
  for(int part=0;part<4;++part)processor.motionLanes[part]=lanes[part];
+ for(int p=0;p<4;++p)processor.patterns[p].store(rhythms[p]);
  for(int p=0;p<4;++p)processor.partArps[p]=local[p];
  for(int p=0;p<4;++p)processor.sawBanks[p]=banks[p];
  for(int p=0;p<4;++p)processor.playingModes[p]=modes[p];

@@ -18,7 +18,7 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
-  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=33,"capture expects schema 4 through 33 patch");
+  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=34,"capture expects schema 4 through 34 patch");
   juce::MemoryBlock state;p->getStateInformation(state);auto outer=juce::AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()));check(bool(outer),"capture host state XML");
   auto* component=outer->getChildByName("IComponent");check(component!=nullptr,"capture VST3 component state");
   juce::MemoryBlock componentState;check(componentState.fromBase64Encoding(component->getAllSubText()),"capture component decode");
@@ -54,6 +54,11 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
    const int word=patch->getIntAttribute(key,-1);
    check(xml->getIntAttribute("version")>=35&&memorylab::PartArp::valid(word)&&patch->getStringAttribute(key)==juce::String(word),"unsupported local arp");
    xml->setAttribute(key,word);
+   if(schema>=34){
+    const auto rhythm="arpPattern"+juce::String(part);
+    check(xml->getIntAttribute("version")>=36&&patch->hasAttribute(rhythm),"unsupported rhythm");
+    xml->setAttribute(rhythm,patch->getStringAttribute(rhythm));
+   }
   }
   if(schema>=32)for(int part=1;part<=4;++part){
    const auto key="sawBanks"+juce::String(part);
@@ -85,6 +90,8 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   if(schema>=33)for(int part=1;part<=4;++part){
    const auto key="partArp"+juce::String(part);
    check(actual->getStringAttribute(key)==patch->getStringAttribute(key),"part arp recall");
+   const auto rhythm="arpPattern"+juce::String(part);
+   if(schema>=34)check(actual->getStringAttribute(rhythm)==patch->getStringAttribute(rhythm),"rhythm recall");
   }
   if(schema>=32)for(int part=1;part<=4;++part){
    const auto key="sawBanks"+juce::String(part);

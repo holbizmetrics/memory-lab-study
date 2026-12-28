@@ -22,19 +22,22 @@ inline void fourPartArpExample(MemoryLabProcessor& p){
  p.setPartArp(3,PartArp{PartArp::Off}.encode());
 }
 
+#include "pattern-checks.hpp"
+
 // Offline preview only. One held chord, no external effects or sequencer.
-inline void renderArpExample(const juce::File& folder){
+inline void renderArpExample(const juce::File& folder,bool rhythm=false){
  auto p=std::make_unique<MemoryLabProcessor>();
- fourPartArpExample(*p);
- check(memorylab::patch::save(*p,folder.getChildFile("Four Part Flight.mlpatch")).wasOk(),"arp example export");
- juce::TemporaryFile temp(folder.getChildFile("Four Part Flight.wav"));
+ if(rhythm)crosswindExample(*p);else fourPartArpExample(*p);
+ const juce::String name=rhythm?"Crosswind":"Four Part Flight";
+ check(memorylab::patch::save(*p,folder.getChildFile(name+".mlpatch")).wasOk(),"arp example export");
+ juce::TemporaryFile temp(folder.getChildFile(name+".wav"));
  std::unique_ptr<juce::OutputStream> stream=temp.getFile().createOutputStream();
  check(bool(stream),"arp preview stream");
  auto writer=juce::WavAudioFormat{}.createWriterFor(stream,
   juce::AudioFormatWriterOptions{}.withSampleRate(48000).withNumChannels(2).withBitsPerSample(24));
  check(bool(writer),"arp preview writer");
  p->prepareToPlay(48000,256);
- const int release=int(std::round(16*60.*48000/130));
+ const int release=int(std::round((rhythm?32:16)*60.*48000/130));
  juce::AudioBuffer<float> audio(2,256);
  juce::MidiBuffer midi;
  float peak=0;

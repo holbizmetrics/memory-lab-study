@@ -226,6 +226,10 @@ int main(int argc,char**argv){try{
  if(argc==2&&std::string(argv[1])=="--envelope-character-test"){juce::ScopedJuceInitialiser_GUI gui;envelopeCharacterChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--integration-test"){juce::ScopedJuceInitialiser_GUI gui;integrationChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--polarity-test"){juce::ScopedJuceInitialiser_GUI gui;polarityChecks();return 0;}
+ if(argc==2&&std::string(argv[1])=="--pattern-test"){
+  juce::ScopedJuceInitialiser_GUI gui;
+  patternChecks();return 0;
+ }
  if(argc==2&&std::string(argv[1])=="--independent-arp-test"){
   juce::ScopedJuceInitialiser_GUI gui;
   independentArpChecks();return 0;
@@ -344,6 +348,12 @@ int main(int argc,char**argv){try{
    check(page&&bool(page->onClick),"arp parts preview");
    page->onClick();snapshot("part-arps.png");
    editor->setSize(832,592);snapshot("part-arps-compact.png");editor->setSize(1040,740);
+   crosswindExample(*processor);
+   renderArpExample(folder,true);
+   auto* edit=dynamic_cast<juce::Button*>(find(*editor,"localArpEdit1"));
+   check(edit&&bool(edit->onClick),"pattern preview");
+   edit->onClick();snapshot("rhythm.png");
+   editor->setSize(832,592);snapshot("rhythm-compact.png");editor->setSize(1040,740);
    check(memorylab::patch::apply(*processor,original).wasOk(),"restore preview");
   }
   auto*drivePage=dynamic_cast<juce::Button*>(find(*editor,"drivePage"));check(drivePage&&bool(drivePage->onClick),"drive page missing");drivePage->onClick();snapshot("drive.png");

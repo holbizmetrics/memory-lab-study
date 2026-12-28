@@ -1,5 +1,44 @@
 # Arpeggiator development
 
+## Per-part rhythms in 0.41 alpha.1
+
+Choose **ARP → PART ARPS**, switch a row to **Independent**, then press
+**EDIT**. Play fresh notes after switching modes. Edit while holding a
+chord to hear the next steps change without restarting the other parts.
+Use **< PART ARPS** to return to the four rows.
+
+- **Length** sets a 1–16 step loop. Shorten it and expand it again to
+  recover the hidden steps. **Swing** delays the second step of each pair
+  by up to half a step. The pairs continue across odd-length loop boundaries.
+- Click a column to select it. Right-click or Shift-click toggles Rest and
+  Hit. **Reset Step** restores a straight hit on the selected step.
+- **Rest** leaves a gap. **Tie** extends the previous note through the
+  boundary, with the normal gate on the final step. A tie after silence
+  stays silent. Set up ties before the previous hit plays.
+- **Velocity** scales the played velocity by 1–150%. **Accent** adds 25%
+  to that result, capped at full velocity. A hard strike may already be
+  at the ceiling. The height of the bars shows the velocity setting.
+- **Chance** decides once for the whole step. The sequence is repeatable
+  per part from a fresh chord or transport restart. Copying a pattern to
+  another part keeps the percentages and uses that part's chance sequence.
+- **Ratchets** divide a hit into 1–4 attacks on the same pitch. **Transpose**
+  shifts it up or down by up to 24 semitones. Out-of-range pitches are silent.
+  Rests, ties and skipped hits advance the note order. Ratchets do not.
+
+### Crosswind
+
+The smoke preview command generates `Crosswind.mlpatch` and a dry stereo
+WAV. Hold E, G and B at 130 BPM. The first three parts use sixteenth notes.
+Listen to the 15-step bass move one step earlier against the 16-step lead
+each bar. The 12-step pluck repeats every three beats. P4 sustains beneath
+them. Try changing only the bass length to 16, then back to 15. The pad
+has two voices in this layout, so one chord tone can drop out.
+
+Patterns travel with part transfers, patch saves, project state and Dice
+history. Global and Off bypass the stored rhythm. Earlier patches load
+16 straight hits at played velocity. New saves use patch schema 34 and
+host state 36. Keep older files under separate names for earlier versions.
+
 ## Part arpeggiators in 0.40 alpha.1
 
 Open **ARP → PART ARPS**. Each row has its own mode.
@@ -43,8 +82,8 @@ split in pitch while keeping its bass timbre. The sustain pedal holds the
 chord driving an arp and works normally for direct voices. The transport
 restarts or clears the generated patterns as described below.
 
-Part ARP settings move with COPY and SWAP and are saved in .mlpatch
-schema 33 and host state 35. INIT restores Global. The 530 host parameters
+Part ARP settings move with COPY and SWAP. They first appeared in
+patch schema 33 and host state 35. INIT restores Global. The 530 host parameters
 are unchanged. The new row settings have no individual automation IDs.
 Only the existing global controls are host-automatable on this page.
 

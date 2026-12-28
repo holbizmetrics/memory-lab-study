@@ -1,6 +1,11 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.40 alpha.1](releases/v0.40.0-alpha.1.md).
+The current instrument is [0.41 alpha.1](releases/v0.41.0-alpha.1.md).
+
+Try [Crosswind](plugin/ARPEGGIATOR.md#crosswind) for three interlocking
+loops over a sustained pad. In **ARP > PART ARPS**, set a row to
+**Independent** and click **EDIT**. Shift-click steps for rests, add ties
+or accents and change the length to hear one line shift against the others.
 
 Open **ARP → PART ARPS** to set a separate rhythm for each part. Try
 **4-layer** in PARTS and hold a chord. [Four Part Flight](plugin/ARPEGGIATOR.md)

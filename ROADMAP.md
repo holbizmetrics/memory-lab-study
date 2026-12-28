@@ -11,8 +11,9 @@ shipped in [0.38 alpha.1](releases/v0.38.0-alpha.1.md).
    Try [Four Part Flight](plugin/ARPEGGIATOR.md) with a held chord. Check
    P1 descending in sixteenths, P2 rising in eighths, P3 in triplets and
    P4 sustaining. Older projects retain shared ARP playback.
-3. **Individual patterns and rhythm editing.** Edit the rhythm of one part
-   while the others keep playing their own patterns.
+3. **Individual patterns and rhythm editing** in [0.41 alpha.1](releases/v0.41.0-alpha.1.md).
+   Try [Crosswind](plugin/ARPEGGIATOR.md#crosswind). Change the 15-step bass
+   to 16 and back while the lead, pluck and pad continue.
 4. **Selective ARP randomization through Dice.** Choose which parts and
    pattern settings can change. Keep the other rhythms and sounds intact.
 5. **Saw-bank shaping and trance sound design.** Compare new shaping controls

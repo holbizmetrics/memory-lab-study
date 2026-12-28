@@ -25,6 +25,7 @@ struct PartArp {
 class PartArps {
  std::array<Arpeggiator,5> clocks{};
  std::array<PartArp,5> settings{};
+ std::array<ArpPattern,5> patterns{};
  std::array<unsigned,5> targets{};
  unsigned direct=15;
  bool globalOn=false;
@@ -41,13 +42,13 @@ class PartArps {
   if(i==5){audio(start,frames);return;}
   const auto& s=settings[i];
   clocks[i].render(frames,sr,bpm,s.rate,s.order,s.octaves,s.gate*.01,emitter(synth,i),
-   [&](int offset,int length){span(i+1,start+offset,length,sr,bpm,synth,audio);});
+   [&](int offset,int length){span(i+1,start+offset,length,sr,bpm,synth,audio);},patterns[i],i);
  }
 public:
  void reset(){for(auto& clock:clocks)clock.reset();}
  int position(int index)const{return clocks[index].position();}
  template<class SynthType>
- void configure(SynthType& synth,bool enabled,PartArp shared,const std::array<PartArp,4>& local){
+ void configure(SynthType& synth,bool enabled,PartArp shared,const std::array<PartArp,4>& local,const ArpPatterns& rhythms={}){
   const unsigned oldShared=targets[0];
   settings[0]=shared;
   targets.fill(0);direct=0;
@@ -59,6 +60,7 @@ public:
     clocks[p+1].reset();
    }
    settings[p+1]=local[p];
+   patterns[p+1]=rhythms[p];
    if(mode==PartArp::Independent){
     if(synth.layout()[p].voices)targets[p+1]=bit;
    }else if(mode==PartArp::Global&&enabled)targets[0]|=bit;

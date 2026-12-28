@@ -1,10 +1,12 @@
 #pragma once
-#include "Processor.hpp"
+#include "ArpPatternPanel.hpp"
 
 class PartArpPanel final : public juce::Component {
  using Settings=memorylab::PartArp;
  MemoryLabProcessor& processor;
+ ArpPatternPanel detail;
  struct Row {
+  juce::TextButton edit{"EDIT"};
   juce::ComboBox mode,rate,order,octaves;
   juce::Slider gate;
  };
@@ -17,7 +19,8 @@ class PartArpPanel final : public juce::Component {
   refresh();
  }
 public:
- explicit PartArpPanel(MemoryLabProcessor& proc):processor(proc){
+ explicit PartArpPanel(MemoryLabProcessor& proc):processor(proc),detail(proc){
+  addChildComponent(detail);detail.setBounds(0,0,866,426);
   setComponentID("partArpPanel");
   for(int p=0;p<4;++p){
    auto& r=rows[p];
@@ -39,7 +42,11 @@ public:
    addAndMakeVisible(r.gate);
    r.gate.setComponentID("localArpGate"+id);
    r.gate.setTitle("Part "+id+" arp gate");
-   r.gate.setBounds(578,y,171,32);
+   r.gate.setBounds(578,y,125,32);
+   addAndMakeVisible(r.edit);r.edit.setBounds(775,y,63,32);
+   r.edit.setComponentID("localArpEdit"+id);
+   r.edit.setTitle("Part "+id+" rhythm editor");
+   r.edit.onClick=[this,p]{detail.open(p);};
    r.gate.setRange(5,95,1);
    r.gate.setSliderStyle(juce::Slider::LinearHorizontal);
    r.gate.setTextBoxStyle(juce::Slider::TextBoxRight,false,55,30);
@@ -50,12 +57,13 @@ public:
   refresh();
  }
  void refresh(){
+  if(detail.isVisible())detail.refresh();
   for(int p=0;p<4;++p){
    auto& r=rows[p];
    auto s=Settings::decode(processor.partArps[p].load());
    const bool local=s.mode==Settings::Independent;
    r.mode.setSelectedId(s.mode+1,juce::dontSendNotification);
-   r.rate.setVisible(local);r.order.setVisible(local);r.octaves.setVisible(local);r.gate.setVisible(local);
+   r.edit.setVisible(local);r.rate.setVisible(local);r.order.setVisible(local);r.octaves.setVisible(local);r.gate.setVisible(local);
    r.rate.setSelectedId(s.rate+1,juce::dontSendNotification);
    r.order.setSelectedId(s.order+1,juce::dontSendNotification);
    r.octaves.setSelectedId(s.octaves,juce::dontSendNotification);
@@ -75,7 +83,7 @@ public:
   g.setColour(labelColour);g.setFont(juce::Font(juce::FontOptions(12.f)));
   auto label=[&](const char* text,int x){g.drawText(text,x,58,105,22,juce::Justification::centredLeft);};
   label("PART",28);label("MODE",83);label("RATE",236);label("ORDER",367);
-  label("OCTAVES",498);label("GATE",586);label("STEP",770);
+  label("OCTAVES",498);label("GATE",586);label("STEP",712);label("RHYTHM",778);
   for(int p=0;p<4;++p){
    const int y=96+60*p;
    const bool active=processor.reservedPartVoices(processor.partAllocation(),p)>0&&!(processor.disabledParts.load()&(1u<<p));
@@ -98,17 +106,18 @@ public:
     g.drawText(s.mode==Settings::Off?"Direct notes":"Global ARP is off  /  Direct notes",
                241,y,466,32,juce::Justification::centredLeft);
    }
-   if(!active)g.drawText("Inactive",767,y,80,32,juce::Justification::centredLeft);
+   if(!active)g.drawText("Inactive",708,y,65,32,juce::Justification::centredLeft);
    else if(local||(s.mode==Settings::Global&&enabled)){
     const int step=local?processor.localSteps[p].load():processor.arpStep.load();
-    for(int i=0;i<16;++i){
+    const int length=local?processor.patterns[p].load().length:16;
+    for(int i=0;i<length;++i){
      g.setColour(step==i?stepColour:accentColour.withAlpha(.28f));
-     g.fillRect(768+(i%8)*9,y+7+(i/8)*10,6,7);
+     g.fillRect(710+(i%8)*7,y+7+(i/8)*10,5,7);
     }
    }
   }
   g.setFont(juce::Font(juce::FontOptions(13.f)));g.setColour(accentColour);
-  g.drawText("Choose Independent for a separate rhythm or Off to sustain a pad. Play fresh notes after switching modes.",28,345,818,22,juce::Justification::centredLeft);
+  g.drawText("Choose Independent and click EDIT to shape a rhythm. Off plays direct notes. Re-press keys after switching modes.",28,345,818,22,juce::Justification::centredLeft);
   g.setColour(labelColour);
   g.drawText("Set tempo on GLOBAL ARP. Choose 4-layer in PARTS to play all four sounds from one chord.",28,373,818,22,juce::Justification::centredLeft);
  }

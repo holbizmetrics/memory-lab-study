@@ -287,13 +287,13 @@ bool MemoryLabProcessor::isBusesLayoutSupported(const BusesLayout& b)const{
 }
 MemoryLabProcessor::PartSound MemoryLabProcessor::readSound(int part)const{
  PartSound sound{{},partArps[part].load(),sawBanks[part].load(),playingModes[part].load(),
-                 intervalGlideMs[part].load(),motionLanes[part].load()};
+                 intervalGlideMs[part].load(),motionLanes[part].load(),patterns[part].load()};
  sound.values.reserve(soundControls[part].size());
  for(auto* control:soundControls[part])sound.values.push_back(control->getValue());
  return sound;
 }
 bool MemoryLabProcessor::matchesSound(int part,const PartSound& sound)const{
- if(partArps[part].load()!=sound.localArp || sawBanks[part].load()!=sound.saws || playingModes[part].load()!=sound.playing
+ if(!(patterns[part].load()==sound.pattern) || partArps[part].load()!=sound.localArp || sawBanks[part].load()!=sound.saws || playingModes[part].load()!=sound.playing
     || intervalGlideMs[part].load()!=sound.interval || motionLanes[part].load()!=sound.motion)return false;
  for(size_t i=0;i<sound.values.size();++i)
   if(soundControls[part][i]->getValue()!=sound.values[i])return false;
@@ -307,6 +307,7 @@ void MemoryLabProcessor::writeSound(int part,const PartSound& sound){
   control->setValueNotifyingHost(sound.values[i]);
   control->endChangeGesture();
  }
+ patterns[part].store(sound.pattern);
  partArps[part]=sound.localArp;
  sawBanks[part]=sound.saws;
  playingModes[part]=sound.playing;
@@ -342,7 +343,38 @@ void MemoryLabProcessor::setPartArp(int part,int word){
   updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
 }
 void MemoryLabProcessor::writePartArps(juce::XmlElement& xml)const{
- for(int p=0;p<4;++p)xml.setAttribute(partArpKey(p),partArps[p].load());
+ for(int p=0;p<4;++p){
+  xml.setAttribute(partArpKey(p),partArps[p].load());
+  auto a=patterns[p].load();
+  juce::String text=juce::String(a.length)+","+juce::String(a.swing);
+  for(int word:a.steps)text<<","<<word;
+  xml.setAttribute("arpPattern"+juce::String(p+1),text);
+ }
+}
+void MemoryLabProcessor::setPattern(int part,const memorylab::ArpPattern& a){
+ if(part<0||part>=4||a.length<1||a.length>16||a.swing<0||a.swing>50)return;
+ for(int word:a.steps)if(!memorylab::ArpStep::valid(word))return;
+ if(patterns[part].load()==a)return;
+ patterns[part].store(a);
+ updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+bool MemoryLabProcessor::readPatterns(const juce::XmlElement& xml,memorylab::ArpPatterns& out){
+ for(int i=0;i<4;++i){
+  const auto text=xml.getStringAttribute("arpPattern"+juce::String(i+1));
+  if(text.length()>160)return false;
+  const auto parts=juce::StringArray::fromTokens(text,",","");
+  if(parts.size()!=18)return false;
+  for(auto& field:parts)
+   if(field.length()>8||juce::String(field.getIntValue())!=field)return false;
+  auto& a=out[i];
+  a.length=parts[0].getIntValue();a.swing=parts[1].getIntValue();
+  if(a.length<1||a.length>16||a.swing<0||a.swing>50)return false;
+  for(int j=0;j<16;++j){
+   a.steps[j]=parts[j+2].getIntValue();
+   if(!memorylab::ArpStep::valid(a.steps[j]))return false;
+  }
+ }
+ return true;
 }
 bool MemoryLabProcessor::readPartArps(const juce::XmlElement& xml,std::array<int,4>& words){
  for(int p=0;p<4;++p){
@@ -641,9 +673,11 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  int cursor=0;
  std::array<memorylab::PartArp,4> local{};
  for(int p=0;p<4;++p)local[p]=memorylab::PartArp::decode(partArps[p].load());
+ memorylab::ArpPatterns rhythms;
+ for(int p=0;p<4;++p)if(local[p].mode==memorylab::PartArp::Independent)rhythms[p]=patterns[p].load();
  arps.configure(synth,arpValues[0]->load()>=.5f,
   {memorylab::PartArp::Global,int(arpValues[3]->load()),int(arpValues[4]->load()),
-   int(arpValues[5]->load()),int(arpValues[6]->load())},local);
+   int(arpValues[5]->load()),int(arpValues[6]->load())},local,rhythms);
  clockBpm=arpValues[2]->load();bool hostTempo=false,playing=false;double hostBpm=0;
  double hostPpq=std::numeric_limits<double>::quiet_NaN();
  if(auto*hostPlayHead=getPlayHead())if(auto position=hostPlayHead->getPosition()){
@@ -686,7 +720,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  events.clear();
 }
 void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
- auto copy=state.copyState();copy.setProperty("version",35,nullptr);
+ auto copy=state.copyState();copy.setProperty("version",36,nullptr);
  if(auto xml=copy.createXml()){
   writePartArps(*xml);writeSawBanks(*xml);writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
  }
@@ -698,6 +732,9 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  std::array<int,4> modes{};
  std::array<int,4> banks{};
  std::array<int,4> local{};local.fill(defaultArp);
+ memorylab::ArpPatterns rhythms;
+ if(xml->getIntAttribute("version")>=36&&!readPatterns(*xml,rhythms))return;
+ for(int p=0;p<4;++p)xml->removeAttribute("arpPattern"+juce::String(p+1));
  if(xml->getIntAttribute("version")>=35&&!readPartArps(*xml,local))return;
  for(int p=0;p<4;++p)xml->removeAttribute(partArpKey(p));
  if(xml->getIntAttribute("version")>=34&&!readSawBanks(*xml,banks))return;
@@ -721,6 +758,7 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
   juce::ValueTree child("PARAM");child.setProperty("id",p->paramID,nullptr);child.setProperty("value",p->convertFrom0to1(p->getDefaultValue()),nullptr);incoming.appendChild(child,nullptr);
  }
  state.replaceState(incoming);
+ for(int p=0;p<4;++p)patterns[p].store(rhythms[p]);
  for(int p=0;p<4;++p)partArps[p]=local[p];
  for(int p=0;p<4;++p)sawBanks[p]=banks[p];
  for(int p=0;p<4;++p)playingModes[p]=modes[p];
