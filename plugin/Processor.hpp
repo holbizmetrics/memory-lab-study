@@ -7,6 +7,7 @@
 #include <array>
 #include <bitset>
 #include <limits>
+#include <vector>
 
 class MemoryLabProcessor final:public juce::AudioProcessor {
 public:
@@ -66,7 +67,11 @@ public:
  }
  static juce::String partId(int part,const juce::String&base){return part==0||base.startsWith("arp")?base:"part"+juce::String(part+1)+"__"+base;}
  juce::String editId(const juce::String&base)const{return partId(editingPart.load(),base);}
- void copyPart(int from,int to);
+ // Editor actions only. Routing and audition controls belong to the slot.
+ void copyPart(int from,int to){transferPart(from,to,false);}
+ void swapParts(int a,int b){transferPart(a,b,true);}
+ bool canUndoTransfer()const;
+ void undoTransfer();
  juce::MidiKeyboardState keyboard;
  std::atomic<float> outputPeak{0};
  std::atomic<int> voiceCount{0};
@@ -77,6 +82,25 @@ public:
  std::atomic<int> arpStep{0};
  std::atomic<bool> arpHasHostTempo{false};
 private:
+ struct PartSound {
+  std::vector<float> values;
+  int saws,playing,interval;
+  std::uint64_t motion;
+  bool operator==(const PartSound& s)const{
+   return values==s.values && saws==s.saws && playing==s.playing
+       && interval==s.interval && motion==s.motion;
+  }
+ };
+ struct TransferUndo {
+  int from=-1,to=-1;
+  bool swap=false;
+  PartSound source{},destination{};
+ } lastTransfer;
+ std::array<std::vector<juce::RangedAudioParameter*>,4> soundControls;
+ PartSound readSound(int part)const;
+ bool matchesSound(int part,const PartSound&)const;
+ void writeSound(int part,const PartSound&);
+ void transferPart(int from,int to,bool swap);
  static juce::AudioProcessorValueTreeState::ParameterLayout layout();
  void midi(const juce::uint8*,int);
  memorylab::PartSynth synth;

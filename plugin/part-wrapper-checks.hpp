@@ -1,5 +1,100 @@
 #pragma once
+void transferChecks(){
+ using namespace memorylab;
+ auto p=std::make_unique<MemoryLabProcessor>();
+ set(*p,"partMode",2);set(*p,"splitNote",57);set(*p,"arpOn",1);
+ set(*p,"part1Channel",1);set(*p,"part2Channel",8);
+ p->editingPart=2;p->mutedParts=1;p->soloedParts=2;p->disabledParts=8;
+ // A different prefix from the implementation supplies the test inventory.
+ juce::StringArray ids;
+ for(auto* control:p->getParameters()){
+  auto id=dynamic_cast<juce::RangedAudioParameter*>(control)->paramID;
+  if(id.startsWith("part4__"))ids.add(id.substring(7));
+ }
+ check(ids.size()==129,"part control inventory changed");
+ auto param=[&](int part,const juce::String& id){
+  return p->state.getParameter(MemoryLabProcessor::partId(part,id));
+ };
+ std::array<std::vector<float>,4> original;
+ for(int i=0;i<4;++i){
+  for(auto& id:ids){
+   auto* control=param(i,id);
+   control->setValueNotifyingHost(i/3.f);
+   original[i].push_back(control->getValue());
+  }
+  p->setSawBanks(i,i*2);
+  p->setIntervalGlide(i,20+10*i);
+  p->setPlaying(i,Playing{true,true,false,Playing::Always,30+i});
+  MotionLane lane;lane.enabled=true;lane.points={-60,-30,0,30,60,30,0,-30};
+  lane.points[0]+=i;p->setMotionLane(i,lane);
+ }
+ const auto start=patch::encode(*p);
+ auto ref=std::make_unique<MemoryLabProcessor>();
+ check(patch::apply(*ref,start).wasOk(),"transfer reference patch");
+ auto verify=[&](int a,int b,bool swap){
+  for(int i=0;i<4;++i){
+   const int old=i==b?a:(swap&&i==a?b:i);
+   for(int j=0;j<ids.size();++j){
+    const auto actual=param(i,ids[j])->getValue();
+    if(actual!=original[old][j]){
+     std::cerr<<"P"<<i+1<<" "<<ids[j]<<" got "<<actual<<" expected "<<original[old][j]<<" from P"<<old+1<<'\n';
+     check(false,"wrong part control");
+    }
+   }
+   check(p->playingModes[i].load()==ref->playingModes[old].load()
+      && p->motionLanes[i].load()==ref->motionLanes[old].load()
+      && p->sawBanks[i].load()==ref->sawBanks[old].load()
+      && p->intervalGlideMs[i].load()==ref->intervalGlideMs[old].load(),"lost part extras");
+  }
+  check(p->partAllocation()==2&&p->disabledParts==8&&p->editingPart==2&&p->mutedParts==1
+     &&p->soloedParts==2&&param(0,"splitNote")->getValue()==ref->state.getParameter("splitNote")->getValue()
+     &&p->state.getRawParameterValue("part2Channel")->load()==8
+     &&p->state.getRawParameterValue("arpOn")->load()==1,"changed routing or audition");
+ };
+ p->swapParts(0,0);p->copyPart(-1,1);p->swapParts(3,4);
+ check(!p->canUndoTransfer()&&patch::encode(*p)==start,"invalid transfer");
+ for(int a=0;a<4;++a)for(int b=0;b<4;++b)if(a!=b){
+  p->copyPart(a,b);verify(a,b,false);
+  check(p->canUndoTransfer(),"copy undo unavailable");
+  p->undoTransfer();check(patch::encode(*p)==start&&!p->canUndoTransfer(),"copy undo failed");
+  p->swapParts(a,b);verify(a,b,true);
+  p->undoTransfer();check(patch::encode(*p)==start,"swap undo failed");
+  p->swapParts(a,b);p->swapParts(a,b);
+  check(patch::encode(*p)==start,"double swap changed patch");
+ }
+ p->swapParts(0,1);p->setSawBanks(1,8);const auto tweaked=patch::encode(*p);
+ check(!p->canUndoTransfer(),"undo offered after saw edit");
+ p->undoTransfer();check(patch::encode(*p)==tweaked,"undo erased later tweak");
+ juce::MemoryBlock host;p->getStateInformation(host);
+ ref->setStateInformation(host.getData(),int(host.getSize()));
+ check(patch::encode(*ref)==tweaked&&!ref->canUndoTransfer(),"host recall after swap");
+
+ // A roll, a copy to a second zone, two tweaks, then a swap from the panel.
+ patch::initialise(*p);p->editingPart=0;
+ check(randomizer::roll(*p,19),"roll before copy");
+ auto editor=std::unique_ptr<juce::AudioProcessorEditor>(p->createEditor());
+ auto button=[&](const char* id){
+  auto* b=dynamic_cast<juce::Button*>(find(*editor,id));
+  check(b&&bool(b->onClick),"transfer button missing");return b;
+ };
+ button("partsPage")->onClick();
+ auto* source=dynamic_cast<juce::ComboBox*>(find(*editor,"partSource"));
+ check(source&&source->getSelectedId()==1&&!button("copyToPart1")->isEnabled(),"initial source");
+ button("copyToPart2")->onClick();
+ for(auto& id:ids)check(param(0,id)->getValue()==param(1,id)->getValue(),"copy after Dice");
+ set(*p,"partMode",2);set(*p,"cutoff",444);set(*p,"part2__cutoff",1587);
+ check(!p->canUndoTransfer(),"stale copy undo");
+ const auto split=patch::encode(*p);
+ source->setSelectedId(2,juce::sendNotificationSync);
+ check(!button("swapWithPart2")->isEnabled()&&p->editingPart==0,"source changed edit part");
+ button("swapWithPart1")->onClick();
+ check(p->state.getRawParameterValue("cutoff")->load()==1587
+    &&p->state.getRawParameterValue("part2__cutoff")->load()==444,"swap on split");
+ check(button("undoPartTransfer")->isEnabled(),"undo button disabled");
+ button("undoPartTransfer")->onClick();check(patch::encode(*p)==split,"panel undo after Dice");
+}
 void partWrapperChecks(){
+ transferChecks();
  using namespace memorylab;
  auto p=std::make_unique<MemoryLabProcessor>();
  check(p->getParameters().size()==530,"part parameter count");

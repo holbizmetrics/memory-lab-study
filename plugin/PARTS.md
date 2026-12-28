@@ -1,4 +1,27 @@
-# Parts — 0.19 alpha.1
+# Parts
+
+## Copy and swap in 0.39 alpha.1
+
+Open **PARTS**. **SOURCE** starts on the part you are editing. Choose any
+of P1 through P4 without changing the edit selection. Use a different row
+as the destination, even if that part has no voices in the current layout.
+
+- **COPY P1** on row P2 replaces P2 with an independent copy of P1.
+- **SWAP P1** on row P2 exchanges the two sounds. P3 and P4 stay intact.
+- **UNDO** reverses the last transfer while the affected sounds still
+  match its result. Copy checks the destination. Swap checks both parts.
+  The undo record lives only in this instrument instance.
+
+Try rolling Dice on P1, copying it to P2 and selecting **2-way split**.
+Darken P1 and brighten P2. Play across the split, swap the sounds and
+play the same notes again. The split point stays put.
+
+Each sound includes 129 controls, including output level, plus saw banks,
+keyboard mode, glide settings and motion sequence. Allocation, split,
+MIDI channels, PLAY, mute, solo, MPE pitch and the shared ARP stay put.
+Save the full patch to keep the result.
+
+## Original allocation and compatibility in 0.19 alpha.1
 
 PARTS, beside RESET OSC PHASE, opens allocation and part selection. Four parts
 can hold independent sound settings while sharing eight active voices total.

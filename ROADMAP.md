@@ -1,5 +1,22 @@
 # Memory Lab Study roadmap
 
+## Feature order agreed on 2026-12-28
+
+This sequence takes priority over earlier planning lists. Dice history
+shipped in [0.38 alpha.1](releases/v0.38.0-alpha.1.md).
+
+1. **Copy and swap any two parts** in [0.39 alpha.1](releases/v0.39.0-alpha.1.md).
+   Try Dice, copy P1 to P2, split the keyboard, tweak each sound and swap.
+2. **Independent arpeggiators per part.** Hold one chord and hear P1 descend
+   in sixteenths, P2 climb in eighths, P3 play triplets and P4 sustain.
+   Preserve shared ARP playback for older projects.
+3. **Individual patterns and rhythm editing.** Edit the rhythm of one part
+   while the others keep playing their own patterns.
+4. **Selective ARP randomization through Dice.** Choose which parts and
+   pattern settings can change. Keep the other rhythms and sounds intact.
+5. **Saw-bank shaping and trance sound design.** Compare new shaping controls
+   on level-matched lead, pluck and pad sounds.
+
 ## Agreed next order (updated 2026-12-19)
 
 1. **0.35 alpha.1 listening check completed on 2026-12-14.** Holger confirmed

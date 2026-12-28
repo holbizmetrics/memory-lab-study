@@ -22,7 +22,22 @@ class PartPanel final:public juce::Component {
  juce::ToggleButton mpePitch{"MPE PITCH"};
  std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> mpePitchAttachment;
  std::array<juce::ComboBox,4>channels;
- std::array<juce::TextButton,4>edit,copy,mute,solo;
+ juce::ComboBox source;
+ juce::TextButton undo{"UNDO"};
+ std::array<juce::TextButton,4>edit,copy,swap,mute,solo;
+ void selectSource(int from){
+  source.setSelectedId(from+1,juce::dontSendNotification);
+  for(int p=0;p<4;++p){
+   const auto name="P"+juce::String(from+1);
+   const auto target="P"+juce::String(p+1);
+   copy[p].setEnabled(p!=from);
+   swap[p].setEnabled(p!=from);
+   copy[p].setButtonText(p==from?"SOURCE":"COPY "+name);
+   swap[p].setButtonText(p==from?"SOURCE":"SWAP "+name);
+   copy[p].setTooltip("Replace "+target+" with a copy of "+name+". Keep routing and PLAY.");
+   swap[p].setTooltip("Exchange "+target+" and "+name+" sounds. Keep routing and PLAY.");
+  }
+ }
  std::array<juce::ToggleButton,4> play;
  std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>modeAttachment;
  std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>splitAttachment;
@@ -31,6 +46,13 @@ public:
  std::function<void()> onSelect;
  explicit PartPanel(MemoryLabProcessor&p):processor(p){
   setComponentID("partPanel");
+  addAndMakeVisible(source);source.setComponentID("partSource");
+  source.setTitle("Copy or swap source");
+  source.addItemList({"P1","P2","P3","P4"},1);
+  source.onChange=[this]{selectSource(source.getSelectedId()-1);};
+  addAndMakeVisible(undo);undo.setComponentID("undoPartTransfer");
+  undo.setTooltip("Undo the last copy or swap while the affected sounds are unchanged.");
+  undo.onClick=[this]{processor.undoTransfer();refresh();};
   addAndMakeVisible(keyboard);keyboard.setComponentID("keyboardModes");
   keyboard.setClickingTogglesState(true);
   keyboard.onClick=[this]{refresh();};
@@ -63,9 +85,10 @@ public:
    duration.onValueChange=[this,part]{storePlaying(part);};
    addAndMakeVisible(edit[part]);edit[part].setComponentID("editPart"+juce::String(part+1));edit[part].setButtonText("EDIT PART "+juce::String(part+1));
    edit[part].onClick=[this,part]{processor.editingPart=part;if(onSelect)onSelect();};
-   addAndMakeVisible(copy[part]);copy[part].setComponentID("copyPart1To"+juce::String(part+1));copy[part].setButtonText("COPY P1 HERE");copy[part].setEnabled(part!=0);
-   copy[part].setTooltip("Replace this part's sound controls with Part 1. Routing, channels and global arp stay unchanged.");
-   copy[part].onClick=[this,part]{processor.copyPart(0,part);};
+   addAndMakeVisible(copy[part]);copy[part].setComponentID("copyToPart"+number);
+   copy[part].onClick=[this,part]{processor.copyPart(source.getSelectedId()-1,part);refresh();};
+   addAndMakeVisible(swap[part]);swap[part].setComponentID("swapWithPart"+number);
+   swap[part].onClick=[this,part]{processor.swapParts(source.getSelectedId()-1,part);refresh();};
    auto&channel=channels[part];addAndMakeVisible(channel);channel.setComponentID("part"+juce::String(part+1)+"Channel");channel.addItem("OMNI",1);
    for(int c=1;c<=16;++c)channel.addItem("Channel "+juce::String(c),c+1);
    channel.setTooltip("Receive notes on this MIDI channel, or OMNI. Channel changes clear held notes.");
@@ -90,12 +113,19 @@ public:
     };
    }
   }
+  selectSource(processor.editingPart.load());
+  refresh();
+ }
+ void visibilityChanged()override{
+  if(isVisible())selectSource(processor.editingPart.load());
  }
  void refresh(){
   const bool show=keyboard.getToggleState();
+  source.setVisible(!show);undo.setVisible(!show);
+  undo.setEnabled(processor.canUndoTransfer());
   keyboard.setButtonText(show?"BACK TO ROUTING":"KEYBOARD MODES");
   for(int p=0;p<4;++p){
-   copy[p].setVisible(!show);channels[p].setVisible(!show);play[p].setVisible(!show);
+   copy[p].setVisible(!show);swap[p].setVisible(!show);channels[p].setVisible(!show);play[p].setVisible(!show);
    mute[p].setVisible(!show);solo[p].setVisible(!show);edit[p].setVisible(!show);
    poly[p].setVisible(show);legato[p].setVisible(show);glide[p].setVisible(show);
    law[p].setVisible(show);time[p].setVisible(show);
@@ -126,13 +156,14 @@ public:
   repaint();
  }
  void resized()override{
+  source.setBounds(430,12,84,32);undo.setBounds(524,12,99,32);
   keyboard.setBounds(642,12,192,32);
   mode.setBounds(32,72,260,32);split.setBounds(335,72,330,32);mpePitch.setBounds(690,72,145,32);
   for(int p=0;p<4;++p){
    const int y=150+p*44;
    poly[p].setBounds(99,y,106,32);legato[p].setBounds(232,y,39,32);
    glide[p].setBounds(292,y,132,32);law[p].setBounds(438,y,166,32);time[p].setBounds(615,y,222,32);
-   edit[p].setBounds(32,y,145,32);copy[p].setBounds(194,y,125,32);channels[p].setBounds(336,y,133,32);
+   edit[p].setBounds(32,y,104,32);copy[p].setBounds(145,y,96,32);swap[p].setBounds(249,y,96,32);channels[p].setBounds(358,y,111,32);
    play[p].setBounds(485,y,37,32);mute[p].setBounds(530,y,56,32);solo[p].setBounds(594,y,56,32);
   }
  }
@@ -153,7 +184,11 @@ public:
    g.drawText("Changing Poly / Mono silences that part. Keyboard settings are saved with the patch and project.",32,385,800,22,juce::Justification::centredLeft);
    return;
   }
-  g.drawText("EDIT SOUND",32,121,145,22,juce::Justification::centredLeft);g.drawText("COPY SOUND",194,121,125,22,juce::Justification::centredLeft);g.drawText("MIDI INPUT",336,121,133,22,juce::Justification::centredLeft);g.drawText("PLAY",485,121,37,22,juce::Justification::centred);g.drawText("VOICE RESERVATION / ZONE",665,121,185,22,juce::Justification::centredLeft);
+  g.drawText("SOURCE",354,12,70,32,juce::Justification::centredRight);
+  g.drawText("EDIT SOUND",32,121,104,22,juce::Justification::centredLeft);
+  g.drawText("COPY HERE",145,121,96,22,juce::Justification::centredLeft);
+  g.drawText("SWAP WITH",249,121,96,22,juce::Justification::centredLeft);
+  g.drawText("MIDI INPUT",358,121,111,22,juce::Justification::centredLeft);g.drawText("PLAY",485,121,37,22,juce::Justification::centred);g.drawText("VOICE RESERVATION / ZONE",665,121,185,22,juce::Justification::centredLeft);
   const int m=processor.partAllocation(),n=int(std::round(processor.state.getRawParameterValue("splitNote")->load()));
   for(int p=0;p<4;++p){
    const int count=MemoryLabProcessor::reservedPartVoices(m,p);
@@ -162,7 +197,7 @@ public:
   }
   g.setColour(juce::Colour(0xff91a9a1));g.drawText("Routing edits silence held notes. Layer outputs add together; lower part OUTPUT levels as needed.",32,337,800,24,juce::Justification::centredLeft);
   g.drawText("PLAY is saved with the patch and project. MUTE and SOLO are temporary.",32,364,800,22,juce::Justification::centredLeft);
-  g.drawText("SAVE / LOAD store the whole setup. INIT resets every part and allocation.",32,388,800,22,juce::Justification::centredLeft);
+  g.drawText("Choose a source, then copy or swap on another row. Sounds move with output and glide. Zones stay put.",32,388,800,22,juce::Justification::centredLeft);
  }
 };
 

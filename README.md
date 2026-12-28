@@ -1,6 +1,11 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.38 alpha.1](releases/v0.38.0-alpha.1.md).
+The current instrument is [0.39 alpha.1](releases/v0.39.0-alpha.1.md).
+
+To reverse a two-way split, open **PARTS**, choose **P1** as **SOURCE**
+and click **SWAP P1** on the P2 row. **COPY P1** on that row gives you
+two independently editable versions of the sound. [Copy and swap](plugin/PARTS.md)
+work between any two parts and leave keyboard zones in place.
 
 Rolled past a sound you liked? Open **DICE** and click **PREV**.
 **NEXT** moves forward, **START** recalls the patch from before the first

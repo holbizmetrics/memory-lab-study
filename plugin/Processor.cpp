@@ -269,34 +269,69 @@ MemoryLabProcessor::MemoryLabProcessor():AudioProcessor(BusesProperties().withOu
  for(int part=0;part<4;++part)for(int i=0;i<8;++i)envelopeOptionValues[part][i]=state.getRawParameterValue(partId(part,envIds[i]));
  const char*filterIds[]{"filterModEnvProfile","filterModLfoProfile","filterModEnvRes","filterModLfoRes"};
  for(int part=0;part<4;++part)for(int i=0;i<4;++i)filterRouteValues[part][i]=state.getRawParameterValue(partId(part,filterIds[i]));
+ // P1 has legacy unprefixed IDs. Use the P2 namespace as the inventory
+ // shared by all four sounds. No global or slot controls have that prefix.
+ for(auto* param:getParameters()){
+  auto* ranged=dynamic_cast<juce::RangedAudioParameter*>(param);
+  if(!ranged || !ranged->paramID.startsWith("part2__"))continue;
+  const auto base=ranged->paramID.substring(7);
+  for(int part=0;part<4;++part){
+   auto* control=state.getParameter(partId(part,base));
+   jassert(control!=nullptr);
+   soundControls[part].push_back(control);
+  }
+ }
 }
 bool MemoryLabProcessor::isBusesLayoutSupported(const BusesLayout& b)const{
  return b.getMainInputChannelSet().isDisabled()&&(b.getMainOutputChannelSet()==juce::AudioChannelSet::mono()||b.getMainOutputChannelSet()==juce::AudioChannelSet::stereo());
 }
-void MemoryLabProcessor::copyPart(int from,int to){
+MemoryLabProcessor::PartSound MemoryLabProcessor::readSound(int part)const{
+ PartSound sound{{},sawBanks[part].load(),playingModes[part].load(),
+                 intervalGlideMs[part].load(),motionLanes[part].load()};
+ sound.values.reserve(soundControls[part].size());
+ for(auto* control:soundControls[part])sound.values.push_back(control->getValue());
+ return sound;
+}
+bool MemoryLabProcessor::matchesSound(int part,const PartSound& sound)const{
+ if(sawBanks[part].load()!=sound.saws || playingModes[part].load()!=sound.playing
+    || intervalGlideMs[part].load()!=sound.interval || motionLanes[part].load()!=sound.motion)return false;
+ for(size_t i=0;i<sound.values.size();++i)
+  if(soundControls[part][i]->getValue()!=sound.values[i])return false;
+ return true;
+}
+void MemoryLabProcessor::writeSound(int part,const PartSound& sound){
+ for(size_t i=0;i<sound.values.size();++i){
+  auto* control=soundControls[part][i];
+  if(control->getValue()==sound.values[i])continue;
+  control->beginChangeGesture();
+  control->setValueNotifyingHost(sound.values[i]);
+  control->endChangeGesture();
+ }
+ sawBanks[part]=sound.saws;
+ playingModes[part]=sound.playing;
+ intervalGlideMs[part]=sound.interval;
+ motionLanes[part]=sound.motion;
+}
+void MemoryLabProcessor::transferPart(int from,int to,bool swap){
  if(from<0||from>3||to<0||to>3||from==to)return;
- for(const auto&s:specs){auto*a=state.getParameter(partId(from,s.id));auto*b=state.getParameter(partId(to,s.id));b->beginChangeGesture();b->setValueNotifyingHost(a->getValue());b->endChangeGesture();}
- for(const char*id:{"lfoUnipolar","lfo2Unipolar","lfo3Unipolar","lfo4Unipolar"}){auto*a=state.getParameter(partId(from,id));auto*b=state.getParameter(partId(to,id));b->beginChangeGesture();b->setValueNotifyingHost(a->getValue());b->endChangeGesture();}
- for(const char*id:{"ampCurve","ampTimeScale","fltCurve","fltTimeScale","env3Curve","env3TimeScale","env4Curve","env4TimeScale"}){auto*a=state.getParameter(partId(from,id));auto*b=state.getParameter(partId(to,id));b->beginChangeGesture();b->setValueNotifyingHost(a->getValue());b->endChangeGesture();}
- for(const char*id:{"filterModEnvProfile","filterModLfoProfile","filterModEnvRes","filterModLfoRes"}){auto*a=state.getParameter(partId(from,id));auto*b=state.getParameter(partId(to,id));b->beginChangeGesture();b->setValueNotifyingHost(a->getValue());b->endChangeGesture();}
- for(const auto& route:osc1PwmSpecs){
-  auto* source=state.getParameter(partId(from,route.id));
-  auto* destination=state.getParameter(partId(to,route.id));
-  destination->beginChangeGesture();
-  destination->setValueNotifyingHost(source->getValue());
-  destination->endChangeGesture();
- }
- for(const char* id:{"postFilterAmp","stereoSpread","unisonSize","unisonDetune","mpePressureDepth","mpeTimbreDepth","env3Lfo1Depth","extendedLowPass"}){
-  auto* source=state.getParameter(partId(from,id));
-  auto* destination=state.getParameter(partId(to,id));
-  destination->beginChangeGesture();
-  destination->setValueNotifyingHost(source->getValue());
-  destination->endChangeGesture();
- }
- sawBanks[to]=sawBanks[from].load();
- playingModes[to]=playingModes[from].load();
- intervalGlideMs[to]=intervalGlideMs[from].load();
- motionLanes[to]=motionLanes[from].load();
+ // Capture both sides before touching either. No temporary part is needed.
+ auto a=readSound(from),b=readSound(to);
+ if(a==b)return;
+ lastTransfer={from,to,swap,std::move(a),std::move(b)};
+ writeSound(to,lastTransfer.source);
+ if(swap)writeSound(from,lastTransfer.destination);
+ updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+bool MemoryLabProcessor::canUndoTransfer()const{
+ const auto& u=lastTransfer;
+ return u.to>=0 && matchesSound(u.to,u.source) && (!u.swap || matchesSound(u.from,u.destination));
+}
+void MemoryLabProcessor::undoTransfer(){
+ if(!canUndoTransfer())return;
+ const auto u=std::move(lastTransfer);
+ lastTransfer={};
+ writeSound(u.to,u.destination);
+ if(u.swap)writeSound(u.from,u.source);
  updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
 }
 static juce::String sawKey(int p){return "sawBanks"+juce::String(p+1);}
