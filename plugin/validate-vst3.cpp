@@ -1,6 +1,7 @@
 #include <juce_audio_processors_headless/juce_audio_processors_headless.h>
 #include <iostream>
 #include "../native/playing.hpp"
+#include "../native/part-arps.hpp"
 #include <stdexcept>
 #include <fstream>
 #include <set>
@@ -17,7 +18,7 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
-  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=32,"capture expects schema 4 through 32 patch");
+  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=33,"capture expects schema 4 through 33 patch");
   juce::MemoryBlock state;p->getStateInformation(state);auto outer=juce::AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()));check(bool(outer),"capture host state XML");
   auto* component=outer->getChildByName("IComponent");check(component!=nullptr,"capture VST3 component state");
   juce::MemoryBlock componentState;check(componentState.fromBase64Encoding(component->getAllSubText()),"capture component decode");
@@ -48,6 +49,12 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
     xml->setAttribute(key,ms);
    }
   }
+  if(schema>=33)for(int part=1;part<=4;++part){
+   const auto key="partArp"+juce::String(part);
+   const int word=patch->getIntAttribute(key,-1);
+   check(xml->getIntAttribute("version")>=35&&memorylab::PartArp::valid(word)&&patch->getStringAttribute(key)==juce::String(word),"unsupported local arp");
+   xml->setAttribute(key,word);
+  }
   if(schema>=32)for(int part=1;part<=4;++part){
    const auto key="sawBanks"+juce::String(part);
    if(patch->hasAttribute(key)){
@@ -75,6 +82,10 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   auto* restoredComponent=restoredOuter->getChildByName("IComponent");check(restoredComponent!=nullptr,"capture restored component");
   check(componentState.fromBase64Encoding(restoredComponent->getAllSubText()),"capture restored decode");
   auto actual=juce::AudioProcessor::getXmlFromBinary(componentState.getData(),int(componentState.getSize()));check(bool(actual),"capture restored processor state");
+  if(schema>=33)for(int part=1;part<=4;++part){
+   const auto key="partArp"+juce::String(part);
+   check(actual->getStringAttribute(key)==patch->getStringAttribute(key),"part arp recall");
+  }
   if(schema>=32)for(int part=1;part<=4;++part){
    const auto key="sawBanks"+juce::String(part);
    check(xml->getIntAttribute(key,0)==actual->getIntAttribute(key,0),"capture saw banks mismatch");

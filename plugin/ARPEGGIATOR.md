@@ -1,5 +1,53 @@
 # Arpeggiator development
 
+## Part arpeggiators in 0.40 alpha.1
+
+Open **ARP → PART ARPS**. Each row has its own mode.
+
+- **Global** follows the original shared pattern. With GLOBAL ARP off,
+  these parts play direct notes. This is the default for all older sounds.
+- **Independent** uses that row's rate, order, octaves and gate. All four
+  rows can run independently even with GLOBAL ARP off.
+- **Off** plays the keys directly, useful for holding a pad under a rhythm.
+
+Click **GLOBAL ARP** below the panel for host sync, fallback BPM and the
+shared pattern. The four rows use that same tempo source. Each independent
+clock starts with its first held key. Changing its mode clears just that
+part's input. Play fresh notes after switching. Rate, order, range and gate
+changes take effect on subsequent steps. The step indicators show clock
+position. They do not edit the rhythm.
+
+### Four Part Flight
+
+Choose **PARTS → 4-layer**, set the global ARP on and try 130 BPM. Hold
+E, G and B across a few bars. The smoke preview command writes a matching
+`Four Part Flight.mlpatch` and 24-bit WAV into its snapshot directory.
+
+| Part | Sound | Mode | Rate | Order | Octaves | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| P1 | Soft Fifth | Global | 1/16 | Down | 2 | 19% |
+| P2 | Round Bass, OSC 2 down an octave | Independent | 1/8 | Up | 1 | 55% |
+| P3 | Glass Pluck | Independent | 1/8 triplet | Up / Down | 2 | 31% |
+| P4 | Slow Air | Off | Direct | | | |
+
+In four layers each part has two voices, so a sustained three-note chord
+can lose a pad note. Try a two-note interval to hear both pad voices.
+Use SOLO to hear each line and release it to return to the same clock.
+
+### Routing and recall
+
+The shared pattern still routes its generated pitches through the split.
+Independent parts take held keys from their own zone and MIDI channel,
+then expand the octaves within that part. A low-zone figure can cross the
+split in pitch while keeping its bass timbre. The sustain pedal holds the
+chord driving an arp and works normally for direct voices. The transport
+restarts or clears the generated patterns as described below.
+
+Part ARP settings move with COPY and SWAP and are saved in .mlpatch
+schema 33 and host state 35. INIT restores Global. The 530 host parameters
+are unchanged. The new row settings have no individual automation IDs.
+Only the existing global controls are host-automatable on this page.
+
 ## Version 0.4 controls and behavior
 
 ARP is off by default, including when recalling a 0.3 or older patch. Existing

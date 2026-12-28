@@ -5,7 +5,7 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=32;
+inline constexpr int schemaVersion=33;
 // Explicit user action on the message thread; never reset on editor creation.
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
@@ -13,11 +13,13 @@ inline void initialise(MemoryLabProcessor& processor){
  for(auto& ms:processor.intervalGlideMs)ms=20;
  for(auto& word:processor.playingModes)word=MemoryLabProcessor::defaultPlaying;
  for(auto& bank:processor.sawBanks)bank=0;
+ for(auto& arp:processor.partArps)arp=MemoryLabProcessor::defaultArp;
  processor.disabledParts=0;
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 inline juce::String encode(MemoryLabProcessor& processor){
  juce::XmlElement root("MemoryLabPatch");root.setAttribute("schemaVersion",schemaVersion);
+ processor.writePartArps(root);
  processor.writeSawBanks(root);
  processor.writePlaying(root);
  processor.writeGlides(root);
@@ -45,6 +47,9 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  std::array<int,4> times{{20,20,20,20}};
  std::array<int,4> modes{};
  std::array<int,4> banks{};
+ std::array<int,4> local{};local.fill(MemoryLabProcessor::defaultArp);
+ if(version>=33&&!MemoryLabProcessor::readPartArps(*root,local))
+  return juce::Result::fail("Invalid part arpeggiator settings.");
  if(version>=32&&!MemoryLabProcessor::readSawBanks(*root,banks))
   return juce::Result::fail("Invalid saw bank selection.");
  modes.fill(MemoryLabProcessor::defaultPlaying);
@@ -132,6 +137,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  for(const auto& value:values){auto* p=value.first;p->beginChangeGesture();p->setValueNotifyingHost(value.second);p->endChangeGesture();}
  for(int p=0;p<4;++p)processor.intervalGlideMs[p]=times[p];
  for(int part=0;part<4;++part)processor.motionLanes[part]=lanes[part];
+ for(int p=0;p<4;++p)processor.partArps[p]=local[p];
  for(int p=0;p<4;++p)processor.sawBanks[p]=banks[p];
  for(int p=0;p<4;++p)processor.playingModes[p]=modes[p];
  processor.disabledParts=disabled;

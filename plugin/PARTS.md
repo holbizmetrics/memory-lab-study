@@ -17,7 +17,8 @@ Darken P1 and brighten P2. Play across the split, swap the sounds and
 play the same notes again. The split point stays put.
 
 Each sound includes 129 controls, including output level, plus saw banks,
-keyboard mode, glide settings and motion sequence. Allocation, split,
+keyboard mode, glide settings and motion sequence. From 0.40 the
+[part ARP mode and pattern settings](ARPEGGIATOR.md) move too. Allocation, split,
 MIDI channels, PLAY, mute, solo, MPE pitch and the shared ARP stay put.
 Save the full patch to keep the result.
 

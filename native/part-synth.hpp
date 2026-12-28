@@ -17,7 +17,7 @@ class PartSynth {
  void clearPlaying(int p){
   forget(p);allocator.clearPart(p);
   parts[p].dispatch({0,EventKind::AllSoundOff});
-  for(int c=0;c<16;++c)if(allocator.pedalDown(c))parts[p].dispatch({0,EventKind::Sustain,0,1,c});
+  for(int c=0;c<16;++c)if(allocator.pedalDown(c,1u<<p))parts[p].dispatch({0,EventKind::Sustain,0,1,c});
  }
  void monoKey(int p,const Event&e,bool overlap){
   const int limit=std::min(allocator.layout()[p].voices,allocator.requestedUnison(p));
@@ -26,8 +26,8 @@ class PartSynth {
   for(int i=0;i<size;++i)parts[p].playKey(i,e,p,size,i,playing[p],source,overlap);
   previous[p]=e.note;previousChannel[p]=e.channel;
  }
- void releaseKeys(int note,int channel,bool wholeChannel){
-  for(int p=0;p<4;++p){
+ void releaseKeys(int note,int channel,bool wholeChannel,unsigned mask=15){
+  for(int p=0;p<4;++p)if(mask&(1u<<p)){
    auto& held=keys[p];
    if(held.count&&held.remove(wholeChannel?channel:128*channel+note,wholeChannel)&&held.count){
     const auto k=held.keys[held.count-1];
@@ -137,7 +137,14 @@ public:
  std::size_t activeVoices()const{std::size_t n=0;for(const auto&p:parts)n+=p.activeVoices();return n;}
  std::size_t activeVoices(int part)const{return part>=0&&part<4?parts[part].activeVoices():0;}
  bool sounding(int part,int note,int channel)const{return part>=0&&part<4&&parts[part].sounding(note,channel);}
- void dispatch(const Event&e){
+ // Only note and pedal events have a destination mask. Expression and panic
+ // remain channel-wide. A local arp checks the split before octave expansion.
+ void resetPartInput(int part){
+  if(part<0||part>=4)return;
+  for(int c=0;c<16;++c)allocator.pedal(c,false,1u<<part);
+  clearPlaying(part);
+ }
+ void dispatch(const Event&e,unsigned mask=15,bool zoneChecked=false){
   if(e.kind==EventKind::Parameter){parameter(0,e.parameter,e.value);return;}
   if(e.kind==EventKind::AllSoundOff||e.kind==EventKind::AllOff)for(int p=0;p<4;++p)forget(p);
   if(e.kind==EventKind::AllSoundOff){allocator.allSoundOff();for(auto&p:parts)p.dispatch(e);return;}
@@ -149,14 +156,15 @@ public:
     sync();
     unsigned poly=0;
     for(int p=0;p<4;++p){
+     if(!(mask&(1u<<p)))continue;
      if(!playing[p].mono){poly|=1u<<p;continue;}
      const auto&zone=allocator.layout()[p];
-     if(!zone.voices||e.note<zone.low||e.note>zone.high||(zone.channel>=0&&zone.channel!=e.channel))continue;
+     if(!zone.voices||(!zoneChecked&&(e.note<zone.low||e.note>zone.high))||(zone.channel>=0&&zone.channel!=e.channel))continue;
      const bool overlap=keys[p].count>0;
      keys[p].push(128*e.channel+e.note,e.value);
      monoKey(p,e,overlap);
     }
-    const auto result=allocator.noteOn(e.note,e.channel,e.value,poly);
+    const auto result=allocator.noteOn(e.note,e.channel,e.value,poly,zoneChecked);
     double source=-1;
     for(int i=0;i<result.count;++i){
      const auto&a=result.assignments[i];
@@ -169,13 +177,13 @@ public:
     }
     return;
    }
-   releaseKeys(e.note,e.channel,false);
-   allocator.noteOff(e.note,e.channel);
-  }else if(e.kind==EventKind::Sustain)allocator.pedal(e.channel,e.value>=.5);
+   releaseKeys(e.note,e.channel,false,mask);
+   allocator.noteOff(e.note,e.channel,mask);
+  }else if(e.kind==EventKind::Sustain)allocator.pedal(e.channel,e.value>=.5,mask);
   else if(e.kind==EventKind::ChannelAllOff)allocator.allNotesOff(e.channel);
   else if(e.kind==EventKind::ChannelAllSoundOff)allocator.allSoundOff(e.channel);
   if(e.kind==EventKind::ChannelAllOff||e.kind==EventKind::ChannelAllSoundOff)releaseKeys(0,e.channel,true);
-  for(auto&p:parts)p.dispatch(e);
+  for(int p=0;p<4;++p)if(mask&(1u<<p))parts[p].dispatch(e);
  }
  // Same offset contract as Synth: validate the whole block before edits.
  // EventKind::Parameter targets part 1 for legacy compatibility; other parts

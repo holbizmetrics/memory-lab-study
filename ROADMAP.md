@@ -7,9 +7,10 @@ shipped in [0.38 alpha.1](releases/v0.38.0-alpha.1.md).
 
 1. **Copy and swap any two parts** in [0.39 alpha.1](releases/v0.39.0-alpha.1.md).
    Try Dice, copy P1 to P2, split the keyboard, tweak each sound and swap.
-2. **Independent arpeggiators per part.** Hold one chord and hear P1 descend
-   in sixteenths, P2 climb in eighths, P3 play triplets and P4 sustain.
-   Preserve shared ARP playback for older projects.
+2. **Independent arpeggiators** in [0.40 alpha.1](releases/v0.40.0-alpha.1.md).
+   Try [Four Part Flight](plugin/ARPEGGIATOR.md) with a held chord. Check
+   P1 descending in sixteenths, P2 rising in eighths, P3 in triplets and
+   P4 sustaining. Older projects retain shared ARP playback.
 3. **Individual patterns and rhythm editing.** Edit the rhythm of one part
    while the others keep playing their own patterns.
 4. **Selective ARP randomization through Dice.** Choose which parts and

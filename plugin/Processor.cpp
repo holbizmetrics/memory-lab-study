@@ -286,14 +286,14 @@ bool MemoryLabProcessor::isBusesLayoutSupported(const BusesLayout& b)const{
  return b.getMainInputChannelSet().isDisabled()&&(b.getMainOutputChannelSet()==juce::AudioChannelSet::mono()||b.getMainOutputChannelSet()==juce::AudioChannelSet::stereo());
 }
 MemoryLabProcessor::PartSound MemoryLabProcessor::readSound(int part)const{
- PartSound sound{{},sawBanks[part].load(),playingModes[part].load(),
+ PartSound sound{{},partArps[part].load(),sawBanks[part].load(),playingModes[part].load(),
                  intervalGlideMs[part].load(),motionLanes[part].load()};
  sound.values.reserve(soundControls[part].size());
  for(auto* control:soundControls[part])sound.values.push_back(control->getValue());
  return sound;
 }
 bool MemoryLabProcessor::matchesSound(int part,const PartSound& sound)const{
- if(sawBanks[part].load()!=sound.saws || playingModes[part].load()!=sound.playing
+ if(partArps[part].load()!=sound.localArp || sawBanks[part].load()!=sound.saws || playingModes[part].load()!=sound.playing
     || intervalGlideMs[part].load()!=sound.interval || motionLanes[part].load()!=sound.motion)return false;
  for(size_t i=0;i<sound.values.size();++i)
   if(soundControls[part][i]->getValue()!=sound.values[i])return false;
@@ -307,6 +307,7 @@ void MemoryLabProcessor::writeSound(int part,const PartSound& sound){
   control->setValueNotifyingHost(sound.values[i]);
   control->endChangeGesture();
  }
+ partArps[part]=sound.localArp;
  sawBanks[part]=sound.saws;
  playingModes[part]=sound.playing;
  intervalGlideMs[part]=sound.interval;
@@ -335,6 +336,24 @@ void MemoryLabProcessor::undoTransfer(){
  updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
 }
 static juce::String sawKey(int p){return "sawBanks"+juce::String(p+1);}
+static juce::String partArpKey(int p){return "partArp"+juce::String(p+1);}
+void MemoryLabProcessor::setPartArp(int part,int word){
+ if(part>=0&&part<4&&memorylab::PartArp::valid(word)&&partArps[part].exchange(word)!=word)
+  updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+void MemoryLabProcessor::writePartArps(juce::XmlElement& xml)const{
+ for(int p=0;p<4;++p)xml.setAttribute(partArpKey(p),partArps[p].load());
+}
+bool MemoryLabProcessor::readPartArps(const juce::XmlElement& xml,std::array<int,4>& words){
+ for(int p=0;p<4;++p){
+  const auto text=xml.getStringAttribute(partArpKey(p));
+  if(text.isEmpty()||text.length()>5)return false;
+  const int value=text.getIntValue();
+  if(text!=juce::String(value)||!memorylab::PartArp::valid(value))return false;
+  words[p]=value;
+ }
+ return true;
+}
 void MemoryLabProcessor::setSawBanks(int part,int word){
  if(part>=0&&part<4&&word>=0&&word<9&&sawBanks[part].exchange(word)!=word)
   updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
@@ -443,17 +462,15 @@ void MemoryLabProcessor::updateRouting(){
  if(next[0]==2){layout[0].high=next[1]-1;layout[1].low=next[1];}
  if(synth.configure(layout)){
   previousRouting=next;
-  arp.reset();
+  arps.reset();
   if(mpePitch){synth.setMpePitch(true);resetMemberInput();}
  }
 }
-void MemoryLabProcessor::prepareToPlay(double rate,int){ready=synth.prepare(rate);if(ready)renderSampleRate=rate;arp.reset();arpEnabled=false;wasPlaying=false;mpePitch=false;resetMemberInput();keyboard.reset();outputPeak=0;voiceCount=0;arpStep=0;previousMpePressure.fill(std::numeric_limits<float>::quiet_NaN());previousMpeTimbre.fill(std::numeric_limits<float>::quiet_NaN());previousEnv3Lfo1.fill(-1);previousExtendedLowPass.fill(-1);previousStereoSpread.fill(-1);previousUnisonSize.fill(-1);previousUnisonDetune.fill(-1);previousPostFilterAmp.fill(-1);for(auto&row:osc1PwmPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:filterRoutePrevious)row.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:envelopeOptionPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:polarityPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());previous.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:partPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());previousRouting={0,60,0,0,0,0};setLatencySamples(0);}
-void MemoryLabProcessor::arpEmit(memorylab::EventKind kind,int note,double velocity,int channel){synth.dispatch({0,kind,note,velocity,channel});}
+void MemoryLabProcessor::prepareToPlay(double rate,int){ready=synth.prepare(rate);if(ready)renderSampleRate=rate;arps.reset();for(auto& step:localSteps)step=0;wasPlaying=false;mpePitch=false;resetMemberInput();keyboard.reset();outputPeak=0;voiceCount=0;arpStep=0;previousMpePressure.fill(std::numeric_limits<float>::quiet_NaN());previousMpeTimbre.fill(std::numeric_limits<float>::quiet_NaN());previousEnv3Lfo1.fill(-1);previousExtendedLowPass.fill(-1);previousStereoSpread.fill(-1);previousUnisonSize.fill(-1);previousUnisonDetune.fill(-1);previousPostFilterAmp.fill(-1);for(auto&row:osc1PwmPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:filterRoutePrevious)row.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:envelopeOptionPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:polarityPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());previous.fill(std::numeric_limits<float>::quiet_NaN());for(auto&row:partPrevious)row.fill(std::numeric_limits<float>::quiet_NaN());previousRouting={0,60,0,0,0,0};setLatencySamples(0);}
 void MemoryLabProcessor::render(float*left,float*right,int count){
- if(!arpEnabled){synth.render(left,std::size_t(count),nullptr,0,right);return;}
- arp.render(count,renderSampleRate,clockBpm,int(arpValues[3]->load()),int(arpValues[4]->load()),int(arpValues[5]->load()),arpValues[6]->load()*.01,
-  [this](auto kind,int note,double value,int channel){arpEmit(kind,note,value,channel);},
-  [this,left,right](int offset,int length){synth.render(left+offset,std::size_t(length),nullptr,0,right?right+offset:nullptr);});
+ arps.render(synth,count,renderSampleRate,clockBpm,[&](int offset,int length){
+  synth.render(left+offset,std::size_t(length),nullptr,0,right?right+offset:nullptr);
+ });
 }
 juce::AudioProcessorEditor* MemoryLabProcessor::createEditor(){return new MemoryLabEditor(*this);}
 void MemoryLabProcessor::resetMemberInput(){
@@ -496,18 +513,15 @@ void MemoryLabProcessor::trackMemberMessage(int kind,int channel,const juce::uin
 bool MemoryLabProcessor::managerControl(int controller,int value){
  using memorylab::EventKind;
  if(controller!=64&&controller!=120&&controller!=121&&controller!=123)return false;
- auto emit=[this](auto kind,int note,double velocity,int channel){arpEmit(kind,note,velocity,channel);};
  for(int channel=0;channel<16;++channel){
   if(controller==64){
-   if(arpEnabled)arp.sustain(channel,value>=64,emit);
-   else synth.dispatch({0,EventKind::Sustain,0,value>=64?1.:0.,channel});
+   arps.pedal(synth,channel,value>=64);
   }else if(controller==121){
-   if(arpEnabled)arp.sustain(channel,false,emit);
-   synth.dispatch({0,EventKind::Sustain,0,0,channel});
+   arps.pedal(synth,channel,false);
    synth.dispatch({0,EventKind::PitchBend,0,0,channel});
    synth.dispatch({0,EventKind::ChannelPressure,0,0,channel});
    synth.dispatch({0,EventKind::MemberTimbre,0,0,channel});
-  }else if(arpEnabled)arp.clearChannel(channel,emit);
+  }else arps.clearChannel(synth,channel);
  }
  if(controller==120||controller==123){
   synth.dispatch({0,controller==120?EventKind::AllSoundOff:EventKind::AllOff});
@@ -526,26 +540,19 @@ void MemoryLabProcessor::midi(const juce::uint8*data,int length){
   trackMemberMessage(kind,channel,data,length);
  }
  auto dispatch=[&](EventKind k,int note,double value){synth.dispatch({0,k,note,value,channel});};
- auto emit=[this](auto k,int note,double value,int c){arpEmit(k,note,value,c);};
- if(arpEnabled){
-  if((kind==0x80||kind==0x90)&&length>=3&&data[1]<128&&data[2]<128){arp.note(channel,data[1],kind==0x80?0.:data[2]/127.,emit);return;}
-  if(kind==0xb0&&length>=3&&data[1]<128&&data[2]<128){
-   if(data[1]==64){arp.sustain(channel,data[2]>=64,emit);return;}
-   if(data[1]==120||data[1]==123)arp.clearChannel(channel,emit);
-   if(data[1]==121)arp.sustain(channel,false,emit);
-  }
- }
- if((kind==0x80||kind==0x90)&&length>=3&&data[1]<128&&data[2]<128)dispatch(kind==0x80||data[2]==0?EventKind::NoteOff:EventKind::NoteOn,data[1],data[2]/127.);
+ if((kind==0x80||kind==0x90)&&length>=3&&data[1]<128&&data[2]<128)
+  arps.note(synth,channel,data[1],kind==0x80?0.:data[2]/127.);
  else if(kind==0xe0&&length>=3&&data[1]<128&&data[2]<128){const int bend=(data[1]|(data[2]<<7))-8192;dispatch(EventKind::PitchBend,0,bend/double(bend>=0?8191:8192));}
  else if(kind==0xd0&&length>=2&&data[1]<128)dispatch(EventKind::ChannelPressure,0,data[1]/127.);
  else if(kind==0xb0&&length>=3&&data[1]<128&&data[2]<128){
   if(data[1]==74&&mpePitch&&channel!=0){
    const int timbre=int(data[2])-64;
    dispatch(EventKind::MemberTimbre,0,timbre/double(timbre>=0?63:64));
-  }else if(data[1]==64)dispatch(EventKind::Sustain,0,data[2]>=64?1:0);
-  else if(data[1]==123)dispatch(EventKind::ChannelAllOff,0,0);
-  else if(data[1]==120)dispatch(EventKind::ChannelAllSoundOff,0,0);
-  else if(data[1]==121){dispatch(EventKind::Sustain,0,0);dispatch(EventKind::PitchBend,0,0);dispatch(EventKind::ChannelPressure,0,0);if(mpePitch)dispatch(EventKind::MemberTimbre,0,0);}
+  }else if(data[1]==64)arps.pedal(synth,channel,data[2]>=64);
+  else if(data[1]==123||data[1]==120){
+   arps.clearChannel(synth,channel);
+   dispatch(data[1]==120?EventKind::ChannelAllSoundOff:EventKind::ChannelAllOff,0,0);
+  }else if(data[1]==121){arps.pedal(synth,channel,false);dispatch(EventKind::PitchBend,0,0);dispatch(EventKind::ChannelPressure,0,0);if(mpePitch)dispatch(EventKind::MemberTimbre,0,0);}
  }
 }
 void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::MidiBuffer& events){
@@ -624,7 +631,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
   mpePitch=lowerZone;
   synth.setMpePitch(mpePitch);
   resetMemberInput();
-  arp.reset();
+  arps.reset();
  }
  updateRouting();
  synth.setAudition(mutedParts.load(),soloedParts.load(),disabledParts.load());
@@ -632,11 +639,11 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  auto* left=audio.getWritePointer(0);
  auto* right=audio.getNumChannels()>1?audio.getWritePointer(1):nullptr;
  int cursor=0;
- const bool enabled=arpValues[0]->load()>=.5f;
- if(enabled!=arpEnabled){
-  for(int c=0;c<16;++c){synth.dispatch({0,memorylab::EventKind::ChannelAllSoundOff,0,0,c});synth.dispatch({0,memorylab::EventKind::Sustain,0,0,c});}
-  arp.reset();arpEnabled=enabled;
- }
+ std::array<memorylab::PartArp,4> local{};
+ for(int p=0;p<4;++p)local[p]=memorylab::PartArp::decode(partArps[p].load());
+ arps.configure(synth,arpValues[0]->load()>=.5f,
+  {memorylab::PartArp::Global,int(arpValues[3]->load()),int(arpValues[4]->load()),
+   int(arpValues[5]->load()),int(arpValues[6]->load())},local);
  clockBpm=arpValues[2]->load();bool hostTempo=false,playing=false;double hostBpm=0;
  double hostPpq=std::numeric_limits<double>::quiet_NaN();
  if(auto*hostPlayHead=getPlayHead())if(auto position=hostPlayHead->getPosition()){
@@ -664,10 +671,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
   synth.setIntervalGlide(part,intervalGlideMs[part].load());
   synth.setMotionLane(part,lane,hostBpm>0?hostBpm:fallback,hostPpq);
  }
- if(arpEnabled&&playing!=wasPlaying){
-  auto emit=[this](auto k,int note,double v,int c){arpEmit(k,note,v,c);};
-  if(playing)arp.restart(emit);else{arp.stop(emit);arp.reset();}
- }
+ if(playing!=wasPlaying)arps.transport(synth,playing);
  wasPlaying=playing;arpTempo=float(clockBpm);arpHasHostTempo=hostTempo;
  keyboard.processNextMidiBuffer(events,0,count,true);
  for(const auto metadata:events){const int position=juce::jlimit(cursor,count,metadata.samplePosition);
@@ -676,14 +680,15 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  }
  if(cursor<count)render(left+cursor,right?right+cursor:nullptr,count-cursor);
  for(int part=0;part<4;++part)motionPositions[part]=synth.layout()[part].voices?float(synth.motionLanePhase(part)):-1.f;
- arpStep=arp.position();
+ arpStep=arps.position(0);
+ for(int p=0;p<4;++p)localSteps[p]=arps.position(p+1);
  outputPeak.store(count>0?audio.getMagnitude(0,count):0);voiceCount.store(int(synth.activeVoices()));
  events.clear();
 }
 void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
- auto copy=state.copyState();copy.setProperty("version",34,nullptr);
+ auto copy=state.copyState();copy.setProperty("version",35,nullptr);
  if(auto xml=copy.createXml()){
-  writeSawBanks(*xml);writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
+  writePartArps(*xml);writeSawBanks(*xml);writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
  }
 }
 void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=0||size>1024*1024)return;if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType())){
@@ -692,6 +697,9 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  std::array<int,4> times{};
  std::array<int,4> modes{};
  std::array<int,4> banks{};
+ std::array<int,4> local{};local.fill(defaultArp);
+ if(xml->getIntAttribute("version")>=35&&!readPartArps(*xml,local))return;
+ for(int p=0;p<4;++p)xml->removeAttribute(partArpKey(p));
  if(xml->getIntAttribute("version")>=34&&!readSawBanks(*xml,banks))return;
  for(int p=0;p<4;++p)xml->removeAttribute(sawKey(p));
  if(!readPlaying(*xml,modes)||!readGlides(*xml,times)||!readMotionLanes(*xml,lanes)||!readPartPlayback(*xml,disabled))return;
@@ -713,6 +721,7 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
   juce::ValueTree child("PARAM");child.setProperty("id",p->paramID,nullptr);child.setProperty("value",p->convertFrom0to1(p->getDefaultValue()),nullptr);incoming.appendChild(child,nullptr);
  }
  state.replaceState(incoming);
+ for(int p=0;p<4;++p)partArps[p]=local[p];
  for(int p=0;p<4;++p)sawBanks[p]=banks[p];
  for(int p=0;p<4;++p)playingModes[p]=modes[p];
  for(int part=0;part<4;++part)motionLanes[part]=lanes[part];

@@ -27,6 +27,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "vco-mix-checks.hpp"
 #include "modern-filter-checks.hpp"
 #include "part-wrapper-checks.hpp"
+#include "part-arp-checks.hpp"
 #include "motion-lane-checks.hpp"
 #include "glide-checks.hpp"
 #include "playing-checks.hpp"
@@ -225,6 +226,10 @@ int main(int argc,char**argv){try{
  if(argc==2&&std::string(argv[1])=="--envelope-character-test"){juce::ScopedJuceInitialiser_GUI gui;envelopeCharacterChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--integration-test"){juce::ScopedJuceInitialiser_GUI gui;integrationChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--polarity-test"){juce::ScopedJuceInitialiser_GUI gui;polarityChecks();return 0;}
+ if(argc==2&&std::string(argv[1])=="--independent-arp-test"){
+  juce::ScopedJuceInitialiser_GUI gui;
+  independentArpChecks();return 0;
+ }
  if(argc==2&&std::string(argv[1])=="--part-test"){juce::ScopedJuceInitialiser_GUI gui;partWrapperChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--playing-test"){juce::ScopedJuceInitialiser_GUI gui;playingChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--saw-bank-test"){juce::ScopedJuceInitialiser_GUI gui;sawBankChecks();return 0;}
@@ -331,6 +336,16 @@ int main(int argc,char**argv){try{
   if(arpEnergy<=1e-6)throw std::runtime_error("arp screen keyboard silent: energy="+std::to_string(arpEnergy)+" on="+std::to_string(processor->state.getRawParameterValue("arpOn")->load())+" voices="+std::to_string(processor->voiceCount.load()));
   check(processor->arpStep.load()==0,"arp did not use prepared sample rate");
   editor->setSize(1040,740);snapshot("arp.png");
+  {
+   auto original=memorylab::patch::encode(*processor);
+   fourPartArpExample(*processor);
+   renderArpExample(folder);
+   auto* page=dynamic_cast<juce::Button*>(find(*editor,"partArpPage"));
+   check(page&&bool(page->onClick),"arp parts preview");
+   page->onClick();snapshot("part-arps.png");
+   editor->setSize(832,592);snapshot("part-arps-compact.png");editor->setSize(1040,740);
+   check(memorylab::patch::apply(*processor,original).wasOk(),"restore preview");
+  }
   auto*drivePage=dynamic_cast<juce::Button*>(find(*editor,"drivePage"));check(drivePage&&bool(drivePage->onClick),"drive page missing");drivePage->onClick();snapshot("drive.png");
   set(*processor,"postFilterAmp",1);snapshot("voice-path.png");editor->setSize(832,592);snapshot("voice-path-compact.png");editor->setSize(1040,740);set(*processor,"postFilterAmp",0);
   auto*voiceDrive=dynamic_cast<juce::Slider*>(find(*editor,"voiceDrive"));check(voiceDrive,"voice drive knob missing");voiceDrive->setValue(24,juce::sendNotificationSync);check(processor->state.getRawParameterValue("voiceDrive")->load()==24,"voice drive attachment");

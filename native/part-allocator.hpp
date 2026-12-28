@@ -23,7 +23,7 @@ public:
 private:
  Layout zones{{{8,0,127,-1},{},{},{}}};
  std::array<Slot,8> slots{};
- std::array<bool,16> sustain{};
+ std::array<unsigned,16> sustain{};
  std::array<int,4> unisonSize{{1,1,1,1}};
  std::uint64_t clock=0;
 public:
@@ -55,16 +55,16 @@ public:
   return true;
  }
  int requestedUnison(int part)const{return unisonSize[part];}
- bool pedalDown(int channel)const{return sustain[channel];}
+ bool pedalDown(int channel,unsigned mask=15)const{return (sustain[channel]&mask)!=0;}
  void clearPart(int part){for(auto&s:slots)if(s.active&&s.part==part)s=Slot{};}
- NoteResult noteOn(int note,int channel,double velocity,unsigned mask=15){
+ NoteResult noteOn(int note,int channel,double velocity,unsigned mask=15,bool zoneChecked=false){
   NoteResult out;
   if(note<0||note>127||channel<0||channel>15||!std::isfinite(velocity))return out;
-  if(velocity<=0){noteOff(note,channel);return out;}
+  if(velocity<=0){noteOff(note,channel,mask);return out;}
   int begin=0;
   for(int part=0;part<4;++part){
    const auto&p=zones[part];const int end=begin+p.voices;
-   if((mask&(1u<<part))&&p.voices&&note>=p.low&&note<=p.high&&(p.channel<0||p.channel==channel)){
+   if((mask&(1u<<part))&&p.voices&&(zoneChecked||(note>=p.low&&note<=p.high))&&(p.channel<0||p.channel==channel)){
     const int limit=std::min(unisonSize[part],p.voices);
     const int size=limit>=4?4:limit>=2?2:1;
     // A partially released stack still owns its group of slots.
@@ -97,25 +97,26 @@ public:
   }
   return out;
  }
- void noteOff(int note,int channel){
+ void noteOff(int note,int channel,unsigned mask=15){
   if(note<0||note>127||channel<0||channel>15)return;
-  for(auto&s:slots)if(s.active&&s.note==note&&s.channel==channel&&s.keyDown){
-   s.keyDown=false;if(!sustain[channel])s.gate=false;
+  for(auto&s:slots)if(s.active&&(mask&(1u<<s.part))&&s.note==note&&s.channel==channel&&s.keyDown){
+   s.keyDown=false;if(!pedalDown(channel,1u<<s.part))s.gate=false;
   }
  }
- void pedal(int channel,bool down){
-  if(channel<0||channel>15)return;sustain[channel]=down;
-  if(!down)for(auto&s:slots)if(s.active&&s.channel==channel&&!s.keyDown)s.gate=false;
+ void pedal(int channel,bool down,unsigned mask=15){
+  if(channel<0||channel>15)return;
+  if(down)sustain[channel]|=mask;else sustain[channel]&=~mask;
+  if(!down)for(auto&s:slots)if(s.active&&(mask&(1u<<s.part))&&s.channel==channel&&!s.keyDown)s.gate=false;
  }
  void allNotesOff(int channel=-1){
   if(channel< -1||channel>15)return;
-  if(channel<0)sustain={};else sustain[channel]=false;
+  if(channel<0)sustain={};else sustain[channel]=0;
   for(auto&s:slots)if(s.active&&(channel<0||s.channel==channel))s.keyDown=s.gate=false;
  }
  void allSoundOff(int channel=-1){
   if(channel< -1||channel>15)return;
   if(channel<0){clear();return;}
-  sustain[channel]=false;
+  sustain[channel]=0;
   for(auto&s:slots)if(s.active&&s.channel==channel)s=Slot{};
  }
 };

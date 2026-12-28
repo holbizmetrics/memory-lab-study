@@ -1,7 +1,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../native/part-synth.hpp"
-#include "../native/arpeggiator.hpp"
+#include "../native/part-arps.hpp"
 #include "RandomizerSession.hpp"
 #include "PresetSession.hpp"
 #include <array>
@@ -80,14 +80,20 @@ public:
  std::atomic<bool> lfo2HasHostTempo{false},lfo3HasHostTempo{false},lfo4HasHostTempo{false};
  std::atomic<bool> lfoHasHostTempo{false};
  std::atomic<int> arpStep{0};
+ static constexpr int defaultArp=memorylab::PartArp{}.encode();
+ std::array<std::atomic<int>,4> partArps{{defaultArp,defaultArp,defaultArp,defaultArp}};
+ std::array<std::atomic<int>,4> localSteps{{0,0,0,0}};
+ void setPartArp(int part,int word);
+ void writePartArps(juce::XmlElement&)const;
+ static bool readPartArps(const juce::XmlElement&,std::array<int,4>&);
  std::atomic<bool> arpHasHostTempo{false};
 private:
  struct PartSound {
   std::vector<float> values;
-  int saws,playing,interval;
+  int localArp,saws,playing,interval;
   std::uint64_t motion;
   bool operator==(const PartSound& s)const{
-   return values==s.values && saws==s.saws && playing==s.playing
+   return values==s.values && localArp==s.localArp && saws==s.saws && playing==s.playing
        && interval==s.interval && motion==s.motion;
   }
  };
@@ -104,9 +110,9 @@ private:
  static juce::AudioProcessorValueTreeState::ParameterLayout layout();
  void midi(const juce::uint8*,int);
  memorylab::PartSynth synth;
- memorylab::Arpeggiator arp;
+ memorylab::PartArps arps;
  std::array<std::atomic<float>*,7> arpValues{};
- bool arpEnabled=false,wasPlaying=false;
+ bool wasPlaying=false;
  bool mpePitch=false;
  std::atomic<float>* mpePitchValue=nullptr;
  std::array<std::bitset<128>,16> memberNotes{};
@@ -114,7 +120,6 @@ private:
  void resetMemberInput();
  void trackMemberMessage(int kind,int channel,const juce::uint8* data,int length);
  bool managerControl(int controller,int value);
- void arpEmit(memorylab::EventKind,int,double,int);
  void render(float*,float*,int);
  double clockBpm=130;
  double renderSampleRate=48000;
