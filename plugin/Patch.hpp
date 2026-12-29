@@ -16,6 +16,7 @@ inline void initialise(MemoryLabProcessor& processor){
  for(auto& arp:processor.partArps)arp=MemoryLabProcessor::defaultArp;
  for(auto& a:processor.patterns)a.store({});
  processor.disabledParts=0;
+ processor.setPatchTitle("Init");
  processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 inline juce::String encode(MemoryLabProcessor& processor){
@@ -150,15 +151,26 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  return juce::Result::ok();
 }
 
+inline void rememberFile(MemoryLabProcessor& processor,const juce::File& file){
+ const auto title=file.getFileNameWithoutExtension();
+ processor.setPatchTitle(title);
+ auto& h=processor.randomizerSession.history;
+ if(!h.entries.empty()&&h.entries[std::size_t(h.cursor)].patch==encode(processor))
+  h.entries[std::size_t(h.cursor)].title=title;
+ processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
+}
 inline juce::Result save(MemoryLabProcessor& processor,const juce::File& file){
  juce::TemporaryFile temporary(file);
  if(!temporary.getFile().replaceWithText(encode(processor))||!temporary.overwriteTargetFileWithTemporary())
   return juce::Result::fail("Could not save the patch. Check the folder and file permissions.");
+ rememberFile(processor,file);
  return juce::Result::ok();
 }
 inline juce::Result load(MemoryLabProcessor& processor,const juce::File& file){
  if(!file.existsAsFile()||file.getSize()<=0||file.getSize()>1024*1024)
   return juce::Result::fail("Choose a Memory Lab patch file smaller than 1 MB.");
- return apply(processor,file.loadFileAsString());
+ auto result=apply(processor,file.loadFileAsString());
+ if(result.wasOk())rememberFile(processor,file);
+ return result;
 }
 }

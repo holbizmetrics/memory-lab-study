@@ -35,7 +35,8 @@ inline bool undo(MemoryLabProcessor&p){
  if(!canUndo(p))return false;
  const auto before=p.randomizerSession.beforeRoll;
  if(patch::apply(p,before).failed())return false;
- p.randomizerSession.history.followUndo(before);
+ p.randomizerSession.history.followUndo(before,p.randomizerSession.beforeTitle);
+ p.setPatchTitle(p.randomizerSession.beforeTitle);
  p.randomizerSession.beforeRoll.clear();p.randomizerSession.afterRoll.clear();return true;
 }
 inline bool recall(MemoryLabProcessor&p,int index){
@@ -47,7 +48,8 @@ inline bool recall(MemoryLabProcessor&p,int index){
  if(current!=target && patch::apply(p,target).failed())return false;
  const bool edited=current!=history.entries[std::size_t(history.cursor)].patch;
  history.cursor=index;
- if(edited&&current!=target)history.append(DiceHistory::Kind::edit,current);
+ if(edited&&current!=target)history.append(DiceHistory::Kind::edit,current,p.patchTitle());
+ p.setPatchTitle(history.title());
  session.beforeRoll.clear();session.afterRoll.clear();
  p.presetSession.beforeLoad.clear();p.presetSession.afterLoad.clear();
  return true;
@@ -97,7 +99,9 @@ inline bool roll(MemoryLabProcessor&p,std::uint32_t seed){
  auto& session=p.randomizerSession;
  session.beforeRoll=before;
  session.afterRoll=patch::encode(p);
- session.history.record(before,session.afterRoll);
+ session.beforeTitle=p.patchTitle();
+ session.history.record(before,session.afterRoll,session.beforeTitle);
+ p.setPatchTitle(session.history.title());
  return true;
 }
 }

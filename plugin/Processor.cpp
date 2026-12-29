@@ -721,6 +721,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
 }
 void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
  auto copy=state.copyState();copy.setProperty("version",36,nullptr);
+ copy.setProperty("patchTitle",patchTitle(),nullptr);
  if(auto xml=copy.createXml()){
   writePartArps(*xml);writeSawBanks(*xml);writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
  }
@@ -744,6 +745,8 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  for(int p=0;p<4;++p)xml->removeAttribute(playingKey(p));
  xml->removeAttribute("disabledParts");
  for(int part=0;part<4;++part)xml->removeAttribute("motionLane"+juce::String(part+1));
+ const auto title=xml->getStringAttribute("patchTitle","Untitled").substring(0,255).replaceCharacters("\r\n\t","   ");
+ xml->removeAttribute("patchTitle");
  auto incoming=juce::ValueTree::fromXml(*xml);
  // A missing new control in a legacy preset must take its original default,
  // rather than retaining a value edited in the current instance.
@@ -765,5 +768,6 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  for(int part=0;part<4;++part)motionLanes[part]=lanes[part];
  for(int p=0;p<4;++p)intervalGlideMs[p]=times[p];
  disabledParts=disabled;
+ setPatchTitle(title.isEmpty()?"Untitled":title);
 }}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new MemoryLabProcessor();}

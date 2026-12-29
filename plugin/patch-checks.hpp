@@ -132,10 +132,13 @@ void patchDropChecks(){
  set(*p,"cutoff",811);
  p->setPlaying(2,{true,true,false,Playing::Fingered,222});
  check(patch::save(*p,valid.getFile()).wasOk(),"drop fixture");
+ const auto name=valid.getFile().getFileNameWithoutExtension();
+ check(p->patchTitle()==name,"save did not name the patch");
  const auto expected=patch::encode(*p);
  patch::initialise(*p);
  const auto initial=patch::encode(*p);
  check(initial!=expected&&target->isInterestedInFileDrag(files),"valid drop rejected");
+ check(p->patchTitle()=="Init","INIT kept old title");
  target->fileDragEnter(files,20,20);target->fileDragExit(files);
  for(const auto& ignored:{juce::StringArray{},juce::StringArray{files[0],files[0]},
                           juce::StringArray{files[0]+".wav"},juce::StringArray{"relative.mlpatch"}}){
@@ -145,9 +148,21 @@ void patchDropChecks(){
  check(patch::encode(*p)==initial,"hover or ignored drop changed patch");
  target->fileDragEnter(files,500,300);target->filesDropped(files,500,300);
  check(patch::encode(*p)==expected,"drop failed to restore whole patch");
+ check(p->patchTitle()==name,"drop did not restore title");
  check(bad.getFile().replaceWithText("<MemoryLabPatch/>"),"invalid drop fixture");
  target->filesDropped({bad.getFile().getFullPathName()},0,0);
  target->filesDropped({files[0]+".missing.mlpatch"},0,0);
  check(patch::encode(*p)==expected,"bad drop changed patch");
+ check(p->patchTitle()==name,"failed drop changed title");
+ juce::MemoryBlock saved;p->getStateInformation(saved);
+ auto restored=std::make_unique<MemoryLabProcessor>();
+ restored->setStateInformation(saved.getData(),int(saved.getSize()));
+ check(restored->patchTitle()==name,"project lost patch title");
+ auto legacy=juce::AudioProcessor::getXmlFromBinary(saved.getData(),int(saved.getSize()));
+ check(legacy&&legacy->getStringAttribute("patchTitle")==name,"project must store filename stem only");
+ legacy->removeAttribute("patchTitle");
+ juce::AudioProcessor::copyXmlToBinary(*legacy,saved);
+ restored->setStateInformation(saved.getData(),int(saved.getSize()));
+ check(restored->patchTitle()=="Untitled"&&patch::encode(*restored)==expected,"legacy title fallback changed patch");
  std::cout<<"Patch drop checks passed."<<std::endl;
 }

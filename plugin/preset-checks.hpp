@@ -2,6 +2,9 @@
 #include "Presets.hpp"
 void presetChecks(){
  auto p=std::make_unique<MemoryLabProcessor>();
+ p->setPatchTitle("Joyful Riffing Patch");
+ check(memorylab::presets::load(*p,0)&&p->patchTitle()=="Clean Foundation","factory title");
+ check(memorylab::presets::undo(*p)&&p->patchTitle()=="Joyful Riffing Patch","factory undo title");
  for(int part=0;part<4;++part)
   check(p->state.getRawParameterValue(MemoryLabProcessor::partId(part,"drive"))->load()==0,"fresh part drive not bypassed");
  set(*p,"volume",.137f);set(*p,"voiceDrive",8);set(*p,"drive",3);set(*p,"keyTrack",.7f);set(*p,"arpOn",1);

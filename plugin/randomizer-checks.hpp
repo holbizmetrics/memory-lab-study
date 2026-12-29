@@ -158,11 +158,19 @@ void randomizerChecks(){
   auto& session=synth->randomizerSession;
   auto& h=session.history;
   auto sound=[&]{return patch::encode(*synth);};
+  synth->setPatchTitle("Four Part Flight");
   const auto start=sound();
   session.locked.fill(true);
   check(!randomizer::roll(*synth,7)&&h.entries.empty(),"no-op created history");
   session.locked.fill(false);
   check(randomizer::roll(*synth,7),"first history roll");
+  check(synth->patchTitle()=="Dice Roll 1","missing roll title");
+  check(randomizer::recall(*synth,0)&&synth->patchTitle()=="Four Part Flight","start title");
+  check(randomizer::recall(*synth,1)&&synth->patchTitle()=="Dice Roll 1","roll title on recall");
+  juce::TemporaryFile named(".mlpatch");
+  check(patch::save(*synth,named.getFile()).wasOk(),"save roll");
+  check(randomizer::recall(*synth,0)&&randomizer::recall(*synth,1)
+        &&synth->patchTitle()==named.getFile().getFileNameWithoutExtension(),"saved roll title in history");
   const auto first=sound();
   set(*synth,"arpOn",1);
   set(*synth,"part4__volume",.31f);

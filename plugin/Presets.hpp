@@ -57,6 +57,8 @@ inline bool load(MemoryLabProcessor&p,int index){
  const auto text=encode(p,index);if(text.isEmpty())return false;
  const auto before=patch::encode(p);
  if(patch::apply(p,text).failed())return false;
+ p.presetSession.beforeTitle=p.patchTitle();
+ p.setPatchTitle(bank()[std::size_t(index)].name);
  p.presetSession.selected=index;p.presetSession.beforeLoad=before;p.presetSession.afterLoad=patch::encode(p);
  p.randomizerSession.beforeRoll.clear();p.randomizerSession.afterRoll.clear();return true;
 }
@@ -64,6 +66,7 @@ inline bool undo(MemoryLabProcessor&p){
  if(!canUndo(p))return false;
  const auto before=p.presetSession.beforeLoad;
  if(patch::apply(p,before).failed())return false;
+ p.setPatchTitle(p.presetSession.beforeTitle);
  p.presetSession.beforeLoad.clear();p.presetSession.afterLoad.clear();return true;
 }
 }

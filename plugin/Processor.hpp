@@ -29,6 +29,15 @@ public:
  juce::AudioProcessorEditor* createEditor()override;
  void getStateInformation(juce::MemoryBlock&)override;
  void setStateInformation(const void*,int)override;
+ // Display metadata only. Host state may be restored off the message thread.
+ juce::String patchTitle()const{
+  const juce::ScopedLock lock(titleLock);
+  return currentTitle;
+ }
+ void setPatchTitle(juce::String title){
+  const juce::ScopedLock lock(titleLock);
+  currentTitle=std::move(title);
+ }
  juce::AudioProcessorValueTreeState state;
  memorylab::RandomizerSession randomizerSession;
  memorylab::PresetSession presetSession;
@@ -91,6 +100,8 @@ public:
  static bool readPartArps(const juce::XmlElement&,std::array<int,4>&);
  std::atomic<bool> arpHasHostTempo{false};
 private:
+ mutable juce::CriticalSection titleLock;
+ juce::String currentTitle{"Init"};
  struct PartSound {
   std::vector<float> values;
   int localArp,saws,playing,interval;

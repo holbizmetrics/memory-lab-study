@@ -3,6 +3,6 @@
 namespace memorylab {
 struct PresetSession {
  int selected=0;
- juce::String beforeLoad,afterLoad;
+ juce::String beforeLoad,afterLoad,beforeTitle;
 };
 }

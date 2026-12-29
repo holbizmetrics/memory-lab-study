@@ -307,6 +307,7 @@ int main(int argc,char**argv){try{
   check(std::string(argv[1]).rfind("--",0)!=0,"unknown smoke test option");
   auto processor=std::make_unique<MemoryLabProcessor>();auto editor=std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());
   const juce::File folder{juce::String::fromUTF8(argv[1])};folder.createDirectory();check(folder.isDirectory(),"snapshot folder");
+  processor->setPatchTitle("Joyful Riffing Patch");
   auto snapshot=[&](const char*name){juce::Thread::sleep(40);juce::Timer::callPendingTimersSynchronously();auto image=editor->createComponentSnapshot(editor->getLocalBounds(),true,1);auto stream=folder.getChildFile(name).createOutputStream();check(bool(stream),"snapshot stream");stream->setPosition(0);stream->truncate();juce::PNGImageFormat png;check(png.writeImageToStream(image,*stream),"snapshot encoding");};
   auto*sounds=dynamic_cast<juce::Button*>(find(*editor,"presetPage"));check(sounds&&bool(sounds->onClick),"SOUNDS page missing");sounds->onClick();snapshot("presets.png");editor->setSize(832,592);snapshot("presets-compact.png");editor->setSize(1040,740);
   auto*dice=dynamic_cast<juce::Button*>(find(*editor,"dicePage"));check(dice&&bool(dice->onClick),"dice navigation missing");dice->onClick();snapshot("dice.png");
