@@ -1,6 +1,14 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.41 alpha.1](releases/v0.41.0-alpha.1.md).
+The current instrument is [0.43 alpha.1](releases/v0.43.0-alpha.1.md).
+
+To [link knobs](plugin/LINKED-KNOBS.md), choose **Relative** above the
+keyboard, check P1 and P3, then turn cutoff on P1. Watch both values as
+you sweep. Try **Wrap** or choose **Absolute** to match values.
+
+To vary a performance while keeping the sound, choose **DICE → ARP**.
+[ARP Dice](plugin/RANDOMIZER.md#arp-dice-in-042) works on selected
+Independent parts and shares History with Sound Dice.
 
 Try [Crosswind](plugin/ARPEGGIATOR.md#crosswind) for three interlocking
 loops over a sustained pad. In **ARP > PART ARPS**, set a row to

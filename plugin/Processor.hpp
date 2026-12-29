@@ -7,6 +7,7 @@
 #include <array>
 #include <bitset>
 #include <limits>
+#include <map>
 #include <vector>
 
 class MemoryLabProcessor final:public juce::AudioProcessor {
@@ -41,6 +42,18 @@ public:
  juce::AudioProcessorValueTreeState state;
  memorylab::RandomizerSession randomizerSession;
  memorylab::PresetSession presetSession;
+ // Editor-only. Host state and patch recall carry the resulting knob values.
+ struct LinkSession {
+  enum Mode { Off=1,Absolute,Relative };
+  int mode=Off;
+  unsigned mask=0;
+  bool wrap=false;
+  struct Positions {
+   int leader=-1;
+   std::array<float,4> origin{},last{};
+  };
+  std::map<juce::String,Positions> positions;
+ } links;
  // Message-thread reference, local to this instance and outside saved state.
  juce::StringArray recipeReference;
  std::atomic<int> editingPart{0}; // editor selection, not a sound/host parameter

@@ -29,6 +29,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "part-wrapper-checks.hpp"
 #include "part-arp-checks.hpp"
 #include "arp-dice-checks.hpp"
+#include "linked-knob-checks.hpp"
 #include "motion-lane-checks.hpp"
 #include "glide-checks.hpp"
 #include "playing-checks.hpp"
@@ -277,6 +278,7 @@ int main(int argc,char**argv){
  if(argc==2&&std::string(argv[1])=="--motion-clock-test"){motionClockChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--randomizer-test"){randomizerChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--arp-dice-test"){juce::ScopedJuceInitialiser_GUI gui;arpDiceChecks();return 0;}
+ if(argc==2&&std::string(argv[1])=="--linked-knobs-test"){juce::ScopedJuceInitialiser_GUI gui;linkedKnobChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--expression-test"){expressionChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--preset-test"){presetChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--lfo2-test"){lfo2Checks();return 0;}
@@ -384,6 +386,26 @@ int main(int argc,char**argv){
    check(memorylab::randomizer::roll(*processor,42),"ARP velocity preview");
    check(memorylab::patch::save(*processor,folder.getChildFile("Crosswind - P1 Velocity.mlpatch")).wasOk(),"ARP Dice export");
    check(memorylab::patch::apply(*processor,original).wasOk(),"restore preview");
+  }
+  {
+   const auto before=memorylab::patch::encode(*processor);
+   const auto name=processor->patchTitle();
+   crosswindExample(*processor);
+   processor->setPatchTitle("Crosswind");
+   voice->onClick();
+   auto* mode=dynamic_cast<juce::ComboBox*>(find(*editor,"linkMode"));
+   check(mode,"link preview");
+   mode->setSelectedId(MemoryLabProcessor::LinkSession::Relative,juce::sendNotificationSync);
+   for(auto id:{"linkPart2","linkPart3","linkPart4","linkWrap"}){
+    auto* b=dynamic_cast<juce::Button*>(find(*editor,id));
+    check(b&&bool(b->onClick),"link preview button");
+    b->setToggleState(true,juce::dontSendNotification);b->onClick();
+   }
+   snapshot("linked-knobs.png");
+   editor->setSize(832,592);snapshot("linked-knobs-compact.png");editor->setSize(1040,740);
+   mode->setSelectedId(MemoryLabProcessor::LinkSession::Off,juce::sendNotificationSync);
+   check(memorylab::patch::apply(*processor,before).wasOk(),"restore link preview");
+   processor->setPatchTitle(name);
   }
   auto*drivePage=dynamic_cast<juce::Button*>(find(*editor,"drivePage"));check(drivePage&&bool(drivePage->onClick),"drive page missing");drivePage->onClick();snapshot("drive.png");
   set(*processor,"postFilterAmp",1);snapshot("voice-path.png");editor->setSize(832,592);snapshot("voice-path-compact.png");editor->setSize(1040,740);set(*processor,"postFilterAmp",0);
