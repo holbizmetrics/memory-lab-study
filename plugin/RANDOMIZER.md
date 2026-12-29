@@ -1,8 +1,38 @@
 # Patch Dice
 
-DICE below the output section opens a patch generator. ROLL NEW SOUND varies
-unlocked sections; UNDO ROLL restores the whole patch from immediately before the
-last roll. SAVE a result as a normal `.mlpatch`. No automatic files are created.
+Click **DICE** below the output section. **SOUND** varies unlocked sound
+sections. **ARP** varies the way your selected parts play. Switching tabs
+keeps the locks on each page and leaves the patch alone. Both pages share
+part selection, Undo and History. **SAVE** writes the entire patch.
+
+## ARP Dice in 0.42
+
+Choose **ARP > PART ARPS > Independent** on each part you want to vary.
+In **DICE > ARP**, check the **WILL ROLL** list before clicking **ROLL ARP**.
+Global and Off parts are skipped even with Select All. With Multi-part off,
+only the part you are editing is considered. If the roll button is disabled,
+read the hint below History.
+
+| Lock | What stays fixed when checked |
+| --- | --- |
+| Note order | Up, Down or Up/Down |
+| Rhythm | Hits, rests, ties, chance, ratchets and swing |
+| Gate | Note length as a percentage of the step |
+| Velocity | Step velocity values and accent positions |
+| Octaves | Octave range |
+| Division | Clock division, including triplets |
+
+Rolling rhythm gives the loop a guaranteed first hit and keeps any locked
+accents in place. Loop length, hidden steps, step transpositions, tempo,
+routing, sound settings and drives always stay fixed on this tab. Velocity
+alone changes playable hits and accents. A pattern with only rests or ties
+needs another unlocked setting to roll.
+
+Try **Crosswind** with P1 selected. Lock everything except Velocity on the
+ARP tab and roll a few times. Play gently to hear changes in emphasis on
+the lead. The P2 bass, P3 pluck and P4 pad should stay the same. Now
+unlock Rhythm and compare with **PREV**. **UNDO ROLL** restores the entire
+patch from immediately before the last roll.
 
 ## History in 0.38
 
@@ -29,7 +59,7 @@ saw banks, glide, global ARP and output levels. Locks affect generation only.
 Temporary mute, solo, part selection and Dice options stay as set.
 Stop conflicting automation and play fresh notes when comparing sounds.
 
-## Multi-part Dice in 0.30
+## Multi-part Sound Dice in 0.30
 
 With **MULTI-PART** off, **ROLL NEW SOUND** rolls the part you are editing.
 When you turn it on with an empty selection, it checks the part you are
@@ -56,7 +86,7 @@ Four independent locks preserve the parameters in these sections:
   LFO retrigger. Fallback BPM is always preserved.
 
 Output, memory depth/recovery, all arpeggiator settings, oscillator phase reset
-and fallback BPM never change in a roll. Both drives are preserved by default.
+and fallback BPM never change in a Sound roll. Both drives are preserved by default.
 The optional BYPASS DRIVES checkbox sets VOICE DRIVE and SHARED DRIVE to zero
 on the next roll. Checking it alone changes no sound controls. Undo restores
 the whole previous patch, including its drives. This bypasses the two intentional

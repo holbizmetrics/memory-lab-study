@@ -4,6 +4,8 @@
 // Included after the editor palette; this is UI-only session state and actions.
 class DicePanel final:public juce::Component {
  MemoryLabProcessor&processor;
+ juce::TextButton soundTab{"SOUND"},arpTab{"ARP"};
+ std::array<juce::ToggleButton,memorylab::RandomizerSession::arpLockCount> arpLocks;
  std::array<juce::ToggleButton,4>locks;
  std::array<juce::ToggleButton,4>partButtons;
  juce::ToggleButton multiPart{"MULTI-PART"};
@@ -13,6 +15,39 @@ class DicePanel final:public juce::Component {
  juce::TextButton start{"START"},previous{"PREV"},next{"NEXT"},latest{"LATEST"};
  juce::Random rng;
  juce::String status{"Release held notes after a roll. SAVE a sound you want to keep."};
+ void choosePage(bool arp){
+  processor.randomizerSession.arpPage=arp;
+  soundTab.setToggleState(!arp,juce::dontSendNotification);
+  arpTab.setToggleState(arp,juce::dontSendNotification);
+  for(auto& b:locks)b.setVisible(!arp);
+  for(auto& b:arpLocks)b.setVisible(arp);
+  bypassDrives.setVisible(!arp);
+  roll.setTooltip(arp?"Vary unlocked ARP settings on Independent parts only. Sound and routing stay as set.":
+   "Replace unlocked sound sections. Output, arp and fallback BPM stay unchanged. Drives stay unchanged unless BYPASS DRIVES is checked. SAVE first to keep edits.");
+  status=arp?"Global and Off parts stay untouched. Choose Independent in ARP > PART ARPS to include a part.":
+             "Release held notes after a roll. SAVE a sound you want to keep.";
+  refresh();
+ }
+ juce::String arpTargets()const{
+  auto selected=memorylab::randomizer::targets(processor);
+  juce::String list;
+  for(int i=0;i<4;++i)if(selected[i]&&memorylab::randomizer::canVaryArp(processor,i))
+   list<<"  P"<<i+1;
+  return list;
+ }
+ juce::String message()const{
+  if(needsPartSelection())return "Check a part above or click SELECT ALL.";
+  const auto& s=processor.randomizerSession;
+  if(s.arpPage&&!roll.isEnabled()){
+   if(std::all_of(s.arpLocked.begin(),s.arpLocked.end(),[](bool b){return b;}))
+    return "Unlock at least one ARP setting to roll.";
+   const auto selected=memorylab::randomizer::targets(processor);
+   for(int i=0;i<4;++i)if(selected[i]&&memorylab::randomizer::independent(processor,i))
+    return "No playable hits to vary. Unlock rhythm or choose a part with hits.";
+   return "Choose Independent in ARP > PART ARPS for at least one target. Global and Off parts stay untouched.";
+  }
+  return status;
+ }
  void recall(int index){
   const auto& history=processor.randomizerSession.history;
   const auto edits=history.edits;
@@ -28,6 +63,21 @@ class DicePanel final:public juce::Component {
 public:
  explicit DicePanel(MemoryLabProcessor&p):processor(p){
   setComponentID("dicePanel");
+  addAndMakeVisible(soundTab);soundTab.setComponentID("diceSoundTab");
+  addAndMakeVisible(arpTab);arpTab.setComponentID("diceArpTab");
+  soundTab.onClick=[this]{choosePage(false);};
+  arpTab.onClick=[this]{choosePage(true);};
+  const char* arpNames[]{"LOCK NOTE ORDER","LOCK RHYTHM","LOCK GATE","LOCK VELOCITY","LOCK OCTAVES","LOCK DIVISION"};
+  const char* arpIds[]{"lockArpOrder","lockArpRhythm","lockArpGate","lockArpVelocity","lockArpOctaves","lockArpDivision"};
+  const char* tips[]{"Keep Up, Down or Up/Down.","Keep hits, rests, ties, chance, ratchets and swing. Loop length always stays fixed.",
+   "Keep note duration as a percentage of each step.","Keep velocity values and accent positions.","Keep the octave range.",
+   "Keep the clock division. Host tempo and fallback BPM always stay fixed."};
+  for(std::size_t i=0;i<arpLocks.size();++i){
+   auto& b=arpLocks[i];
+   addChildComponent(b);b.setButtonText(arpNames[i]);b.setComponentID(arpIds[i]);b.setTooltip(tips[i]);
+   b.setToggleState(p.randomizerSession.arpLocked[i],juce::dontSendNotification);
+   b.onClick=[this,i]{processor.randomizerSession.arpLocked[i]=arpLocks[i].getToggleState();refresh();};
+  }
   const char*names[]{"LOCK OSC","LOCK FILTER","LOCK ENVELOPES","LOCK MOTION"};
   const char*ids[]{"lockOscillators","lockFilter","lockEnvelopes","lockMotion"};
   for(int i=0;i<4;++i){auto&b=locks[std::size_t(i)];addAndMakeVisible(b);b.setButtonText(names[i]);b.setComponentID(ids[i]);b.setToggleState(p.randomizerSession.locked[std::size_t(i)],juce::dontSendNotification);b.onClick=[this,i]{processor.randomizerSession.locked[std::size_t(i)]=locks[std::size_t(i)].getToggleState();refresh();};}
@@ -80,14 +130,15 @@ public:
   addAndMakeVisible(bypassDrives);bypassDrives.setComponentID("diceBypassDrives");bypassDrives.setToggleState(p.randomizerSession.bypassDrives,juce::dontSendNotification);
   bypassDrives.setTooltip("On the next roll, set VOICE DRIVE and SHARED DRIVE to zero. Checking alone does not change the sound. UNDO restores previous drive settings. Output and other settings can still clip.");
   bypassDrives.onClick=[this]{processor.randomizerSession.bypassDrives=bypassDrives.getToggleState();refresh();};
-  roll.setTooltip("Replace unlocked sound sections. Output, arp and fallback BPM stay unchanged. Drives stay unchanged unless BYPASS DRIVES is checked. SAVE first to keep edits.");
   undo.setTooltip("Restore the entire patch from before the last roll. Available until other sound edits, INIT, load or automation change it.");
   roll.onClick=[this]{
    if(memorylab::randomizer::roll(processor,std::uint32_t(rng.nextInt())))
-    status="Roll applied. Play fresh notes. SAVE to keep it or UNDO ROLL to restore the previous sounds.";
+    status=processor.randomizerSession.arpPage?"ARP rolled. Play fresh notes. SAVE keeps the full patch.":
+      "Roll applied. Play fresh notes. SAVE to keep it or UNDO ROLL to restore the previous sounds.";
    refresh();
   };
-  undo.onClick=[this]{if(memorylab::randomizer::undo(processor))status="Previous sounds restored.";refresh();};refresh();
+  undo.onClick=[this]{if(memorylab::randomizer::undo(processor))status="Previous patch restored.";refresh();};
+  choosePage(p.randomizerSession.arpPage);
  }
  void refresh(){
   const auto& session=processor.randomizerSession;
@@ -97,7 +148,7 @@ public:
   }
   selectAll.setEnabled(session.multiPart);
   invert.setEnabled(session.multiPart);
-  roll.setButtonText(needsPartSelection()?"CHOOSE PARTS TO ROLL":session.multiPart?"ROLL SELECTED PARTS":"ROLL NEW SOUND");
+  roll.setButtonText(needsPartSelection()?"CHOOSE PARTS TO ROLL":session.arpPage?"ROLL ARP":session.multiPart?"ROLL SELECTED PARTS":"ROLL NEW SOUND");
   undo.setEnabled(memorylab::randomizer::canUndo(processor));
   const auto& history=session.history;
   start.setEnabled(!history.entries.empty());
@@ -108,6 +159,8 @@ public:
   repaint();
  }
  void resized()override{
+  soundTab.setBounds(242,23,98,34);arpTab.setBounds(347,23,82,34);
+  for(int i=0;i<int(arpLocks.size());++i)arpLocks[i].setBounds(40+260*(i%3),106+42*(i/3),245,34);
   for(int i=0;i<4;++i)locks[std::size_t(i)].setBounds(40+196*i,111,190,32);
   multiPart.setBounds(40,207,150,32);
   for(int part=0;part<4;++part)partButtons[std::size_t(part)].setBounds(191+96*part,207,92,32);
@@ -120,10 +173,19 @@ public:
  void paint(juce::Graphics&g)override{
   g.setColour(panel);g.fillRoundedRectangle(getLocalBounds().toFloat(),12);
   g.setColour(white);g.setFont(juce::Font(juce::FontOptions(26.f,juce::Font::bold)));g.drawText("PATCH DICE",40,22,650,36,juce::Justification::centredLeft);
-  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(14.f)));g.drawFittedText("Vary unlocked sound sections. Output, arpeggiator, oscillator phase reset and fallback BPM stay as set. Drives stay as set unless BYPASS DRIVES is on.",40,68,680,55,juce::Justification::topLeft,3);
+  g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(14.f)));
+  if(processor.randomizerSession.arpPage){
+   g.drawFittedText("Vary Independent arpeggiators. Sound, routing, loop length and step pitches stay as set.",40,68,680,32,juce::Justification::topLeft,2);
+   const auto parts=arpTargets();
+   g.setColour(parts.isEmpty()?muted:amber);
+   g.drawText(parts.isEmpty()?juce::String("NO ARP TARGETS"):"WILL ROLL"+parts,435,251,375,38,juce::Justification::centredLeft);
+  }else{
+  g.drawFittedText("Vary unlocked sound sections. Output, arpeggiator, oscillator phase reset and fallback BPM stay as set. Drives stay as set unless BYPASS DRIVES is on.",40,68,680,55,juce::Justification::topLeft,3);
   const char*descriptions[]{"Source mix, noise, pulse width, detune and interval.","Family, cutoff, moderate resonance and Classic profile.","Amplitude and filter stages, plus filter-envelope amount.","LFO 1 shape, rate, clock and depths. LFO 2-4 stay as set."};
   g.setFont(juce::Font(juce::FontOptions(13.f)));for(int i=0;i<4;++i)g.drawFittedText(descriptions[i],40+196*i,146,180,58,juce::Justification::topLeft,4);
+  }
   const auto& history=processor.randomizerSession.history;
+  g.setFont(juce::Font(juce::FontOptions(13.f)));
   g.setColour(muted);g.drawHorizontalLine(298,40,810);
   g.drawText("HISTORY",40,308,90,32,juce::Justification::centredLeft);
   g.setColour(amber);g.setFont(juce::Font(juce::FontOptions(16.f,juce::Font::bold)));
@@ -132,7 +194,7 @@ public:
   if(!history.entries.empty())g.drawText(juce::String(history.cursor+1)+" / "+juce::String(history.last()+1),290,308,88,32,juce::Justification::centredRight);
   g.setColour(amber);g.drawRoundedRectangle(762,26,62,62,10,2);
   for(auto point:{juce::Point<float>{778,42},{808,42},{793,57},{778,72},{808,72}})g.fillEllipse(point.x-3,point.y-3,6,6);
-  g.setColour(white);g.drawFittedText(needsPartSelection()?"Check a part above or click SELECT ALL.":status,40,360,785,32,juce::Justification::topLeft,2);
+  g.setColour(white);g.drawFittedText(message(),40,360,785,32,juce::Justification::topLeft,2);
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("Last 32 rolls and 32 edits in this instance. Recall replaces all parts and levels. SAVE to keep a patch.",40,393,790,20,juce::Justification::centredLeft);
  }
 };

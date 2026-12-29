@@ -28,6 +28,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "modern-filter-checks.hpp"
 #include "part-wrapper-checks.hpp"
 #include "part-arp-checks.hpp"
+#include "arp-dice-checks.hpp"
 #include "motion-lane-checks.hpp"
 #include "glide-checks.hpp"
 #include "playing-checks.hpp"
@@ -73,7 +74,19 @@ void arpWrapperTests(){
  full->setPlayHead(nullptr);split->setPlayHead(nullptr);
  std::cout<<"PASS arp wrapper: audio block parity, host BPM/internal/fallback, stop/disable cleanup, state recall and legacy bypass\n";
 }
-int main(int argc,char**argv){try{
+#if defined(_WIN32)
+// Windows narrow argv loses characters outside the active code page before
+// JUCE sees the path. Keep the same UTF-8 argument contract as other hosts.
+int wmain(int argc,wchar_t** wide){
+ std::vector<std::string> args;
+ for(int i=0;i<argc;++i)args.push_back(juce::String(wide[i]).toStdString());
+ std::vector<char*> argv;
+ for(auto& arg:args)argv.push_back(arg.data());
+ argv.push_back(nullptr);
+#else
+int main(int argc,char**argv){
+#endif
+ try{
  if(argc==7&&std::string(argv[1])=="--cutoff-render"){
   juce::ScopedJuceInitialiser_GUI gui;
   cutoffRender(argv[2],argv[3],std::stoi(argv[4]),std::stoi(argv[5]),argv[6]);return 0;
@@ -263,6 +276,7 @@ int main(int argc,char**argv){try{
  if(argc==2&&std::string(argv[1])=="--motion-test"){motionChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--motion-clock-test"){motionClockChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--randomizer-test"){randomizerChecks();return 0;}
+ if(argc==2&&std::string(argv[1])=="--arp-dice-test"){juce::ScopedJuceInitialiser_GUI gui;arpDiceChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--expression-test"){expressionChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--preset-test"){presetChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--lfo2-test"){lfo2Checks();return 0;}
@@ -355,6 +369,20 @@ int main(int argc,char**argv){try{
    check(edit&&bool(edit->onClick),"pattern preview");
    edit->onClick();snapshot("rhythm.png");
    editor->setSize(832,592);snapshot("rhythm-compact.png");editor->setSize(1040,740);
+   dice->onClick();
+   auto* arpDice=dynamic_cast<juce::Button*>(find(*editor,"diceArpTab"));
+   check(arpDice&&bool(arpDice->onClick),"ARP Dice preview");
+   processor->setPatchTitle("Crosswind");
+   arpDice->onClick();
+   for(auto id:{"lockArpOrder","lockArpRhythm","lockArpGate","lockArpOctaves","lockArpDivision"}){
+    auto* control=dynamic_cast<juce::Button*>(find(*editor,id));
+    check(control&&bool(control->onClick),"ARP Dice preview lock");
+    control->setToggleState(true,juce::dontSendNotification);control->onClick();
+   }
+   snapshot("dice-arp.png");
+   editor->setSize(832,592);snapshot("dice-arp-compact.png");editor->setSize(1040,740);
+   check(memorylab::randomizer::roll(*processor,42),"ARP velocity preview");
+   check(memorylab::patch::save(*processor,folder.getChildFile("Crosswind - P1 Velocity.mlpatch")).wasOk(),"ARP Dice export");
    check(memorylab::patch::apply(*processor,original).wasOk(),"restore preview");
   }
   auto*drivePage=dynamic_cast<juce::Button*>(find(*editor,"drivePage"));check(drivePage&&bool(drivePage->onClick),"drive page missing");drivePage->onClick();snapshot("drive.png");

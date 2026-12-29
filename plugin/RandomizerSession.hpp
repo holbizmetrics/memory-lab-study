@@ -36,9 +36,9 @@ struct DiceHistory {
   if(entries.empty())entries.push_back({Kind::start,0,text,name});
   else if(entries[std::size_t(cursor)].patch!=text)append(Kind::edit,text,name);
  }
- void record(const juce::String& before,const juce::String& after,const juce::String& name){
+ void record(const juce::String& before,const juce::String& after,const juce::String& name,bool arp=false){
   preserve(before,name);
-  append(Kind::roll,after,"Dice Roll "+juce::String(rolls+1));
+  append(Kind::roll,after,(arp?"ARP Roll ":"Dice Roll ")+juce::String(rolls+1));
   cursor=last();
  }
  void followUndo(const juce::String& before,const juce::String& name){
@@ -53,6 +53,9 @@ struct DiceHistory {
 
 // Per-instance UI session state: not a sound parameter or saved project setting.
 struct RandomizerSession {
+ enum ArpLock { order,rhythm,gate,velocity,octaves,division,arpLockCount };
+ bool arpPage=false;
+ std::array<bool,arpLockCount> arpLocked{};
  std::array<bool,4> locked{};
  std::array<bool,4> selectedParts{};
  bool multiPart=false;
