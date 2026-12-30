@@ -33,6 +33,7 @@ juce::Component* find(juce::Component&root,const juce::String&id){if(root.getCom
 #include "motion-lane-checks.hpp"
 #include "glide-checks.hpp"
 #include "playing-checks.hpp"
+#include "playback-checks.hpp"
 #include "saw-bank-checks.hpp"
 #include "integration-checks.hpp"
 #include "performance-review.hpp"
@@ -88,6 +89,7 @@ int wmain(int argc,wchar_t** wide){
 int main(int argc,char**argv){
 #endif
  try{
+ if(argc==2&&std::string(argv[1])=="--playback-test"){juce::ScopedJuceInitialiser_GUI gui;playbackChecks::run();return 0;}
  if(argc==7&&std::string(argv[1])=="--cutoff-render"){
   juce::ScopedJuceInitialiser_GUI gui;
   cutoffRender(argv[2],argv[3],std::stoi(argv[4]),std::stoi(argv[5]),argv[6]);return 0;

@@ -14,7 +14,12 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  juce::ScopedJuceInitialiser_GUI gui;juce::VST3PluginFormatHeadless format;juce::OwnedArray<juce::PluginDescription>types;format.findAllTypesForFile(types,juce::File(juce::String::fromUTF8(bundle)).getFullPathName());check(types.size()==1,"capture scan");
  juce::String error;auto p=format.createInstanceFromDescription(*types[0],48000,512,error);if(!p)throw std::runtime_error(error.toStdString());p->setPlayConfigDetails(0,2,48000,512);p->prepareToPlay(48000,512);
  auto setNamed=[&](const char*name,float normalized){for(auto*parameter:p->getParameters())if(parameter->getName(128)==name){parameter->setValueNotifyingHost(normalized);return true;}return false;};
- const std::string mode(setting);check(mode=="default"||mode=="clean"||mode=="stress"||mode=="single","unknown capture setting");
+ // Compare the exact same offset-zero attack with and without silent preroll.
+ const std::string request(setting);
+ const bool startup=request=="cold"||request=="settled";
+ const int attack=startup?0:4800;
+ const std::string mode=startup?"single":request;
+ check(mode=="default"||mode=="clean"||mode=="stress"||mode=="single","unknown capture setting");
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
@@ -114,13 +119,13 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   for(auto*want:xml->getChildIterator()){bool matched=false;for(auto*got:actual->getChildIterator())if(got->getStringAttribute("id")==want->getStringAttribute("id")){matched=std::abs(got->getDoubleAttribute("value")-want->getDoubleAttribute("value"))<.001;break;}check(matched,"capture patch state mismatch");}
  }
  if(mode=="clean"&&!patchFile){check(setNamed("Drive",0),"capture drive missing");check(setNamed("Memory depth",0),"capture depth missing");setNamed("Voice drive (dB): zero bypasses",0);setNamed("White noise level",0);setNamed("Filter family: Classic / LP4 / BP4 / Blend",0);}
- juce::AudioBuffer<float>a(2,512);juce::MidiBuffer midi;for(int i=0;i<100;++i){midi.clear();p->processBlock(a,midi);}
- std::ofstream raw(std::string(stem)+".f32",std::ios::binary),settings(std::string(stem)+".txt");check(bool(raw)&&bool(settings),"capture open");settings<<"plugin="<<types[0]->version.toStdString()<<"\nsetting="<<mode<<'\n';for(auto*parameter:p->getParameters())settings<<parameter->getName(128).toStdString()<<'='<<parameter->getText(parameter->getValue(),128).toStdString()<<" normalized="<<parameter->getValue()<<'\n';
+ juce::AudioBuffer<float>a(2,512);juce::MidiBuffer midi;if(request!="cold")for(int i=0;i<100;++i){midi.clear();p->processBlock(a,midi);}
+ std::ofstream raw(std::string(stem)+".f32",std::ios::binary),settings(std::string(stem)+".txt");check(bool(raw)&&bool(settings),"capture open");settings<<"plugin="<<types[0]->version.toStdString()<<"\nsetting="<<request<<'\n';for(auto*parameter:p->getParameters())settings<<parameter->getName(128).toStdString()<<'='<<parameter->getText(parameter->getValue(),128).toStdString()<<" normalized="<<parameter->getValue()<<'\n';
  std::ofstream right;
  if(captureStereo){right.open(std::string(stem)+".right.f32",std::ios::binary);check(bool(right),"capture right channel open");}
  const auto notes=mode=="stress"?std::vector<int>{48,50,52,53,55,57,59,60}:mode=="single"?std::vector<int>{52}:std::vector<int>{52,55,59};
  double sum=0,peak=0,processingMs=0,worstRatio=0;int overload=0;std::vector<double>heldTimes;
- for(int pos=0;pos<144000;pos+=512){const int count=std::min(512,144000-pos);a.setSize(2,count,false,false,true);midi.clear();for(int n:notes){if(pos<=4800&&4800<pos+count)midi.addEvent(juce::MidiMessage::noteOn(1,n,(juce::uint8)100),4800-pos);if(pos<=76800&&76800<pos+count)midi.addEvent(juce::MidiMessage::noteOff(1,n),76800-pos);}const double started=juce::Time::getMillisecondCounterHiRes();p->processBlock(a,midi);const double elapsed=juce::Time::getMillisecondCounterHiRes()-started;processingMs+=elapsed;worstRatio=std::max(worstRatio,elapsed/(count*1000./48000));
+ for(int pos=0;pos<144000;pos+=512){const int count=std::min(512,144000-pos);a.setSize(2,count,false,false,true);midi.clear();for(int n:notes){if(pos<=attack&&attack<pos+count)midi.addEvent(juce::MidiMessage::noteOn(1,n,(juce::uint8)100),attack-pos);if(pos<=76800&&76800<pos+count)midi.addEvent(juce::MidiMessage::noteOff(1,n),76800-pos);}const double started=juce::Time::getMillisecondCounterHiRes();p->processBlock(a,midi);const double elapsed=juce::Time::getMillisecondCounterHiRes()-started;processingMs+=elapsed;worstRatio=std::max(worstRatio,elapsed/(count*1000./48000));
   if(pos>=9600&&pos<76800)heldTimes.push_back(elapsed*1000.);
   for(int i=0;i<count;++i){const float v=a.getSample(0,i);check(std::isfinite(v),"capture nonfinite");sum+=double(v)*v;peak=std::max(peak,std::abs(double(v)));overload+=std::abs(v)>=1;raw.write(reinterpret_cast<const char*>(&v),4);}
   if(captureStereo)for(int i=0;i<count;++i){const float v=a.getSample(1,i);check(std::isfinite(v),"capture right nonfinite");right.write(reinterpret_cast<const char*>(&v),4);}

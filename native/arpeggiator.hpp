@@ -1,12 +1,13 @@
 #pragma once
 #include "voice.hpp"
 #include "arp-pattern.hpp"
+#include "key-presses.hpp"
 
 namespace memorylab {
 // Fixed storage and a fractional sample clock; no MIDI buffer growth in render.
 class Arpeggiator {
  std::array<double,2048> velocity{};
- std::array<bool,2048> down{};
+ KeyPresses down;
  std::array<bool,16> pedal{};
  double stepLeft=0,gateLeft=0;
  int active=-1;std::uint64_t step=0;
@@ -15,7 +16,8 @@ class Arpeggiator {
  bool tieNext=false;
  int tieCount=0;
  template<class Emit>void strike(Emit& emit){
-  if(source<0||velocity[source]<=0){remaining=0;return;}
+  // Cancel the sound, never the subdivisions left on the clock.
+  if(source<0||velocity[source]<=0)return;
   active=generated;
   emit(EventKind::NoteOn,active%128,level,active/128);
   gateLeft=std::max(1.,spacing*gateFraction);
@@ -31,24 +33,32 @@ public:
  }
  int position()const{return positionIndex;}
  int heldCount()const{int n=0;for(double v:velocity)if(v>0)++n;return n;}
- void reset(){velocity.fill(0);down.fill(false);pedal.fill(false);stepLeft=gateLeft=0;active=-1;rewindClock();}
+ void reset(){velocity.fill(0);down.clear();pedal.fill(false);stepLeft=gateLeft=0;active=-1;rewindClock();}
  template<class Emit>void stop(Emit&&emit){if(active>=0)emit(EventKind::NoteOff,active%128,0.,active/128);active=-1;gateLeft=0;}
  template<class Emit>void restart(Emit&&emit){stop(emit);rewindClock();}
  template<class Emit>void note(int channel,int pitch,double value,Emit&&emit){
   if(channel<0||channel>15||pitch<0||pitch>127||!std::isfinite(value))return;
   const bool empty=heldCount()==0;const int key=channel*128+pitch;
-  down[key]=value>0;if(value>0)velocity[key]=std::clamp(value,0.,1.);else if(!pedal[channel])velocity[key]=0;
+  if(value>0){down.press(channel,pitch);velocity[key]=std::clamp(value,0.,1.);}
+  else if(down.release(channel,pitch)&&!pedal[channel]){
+   velocity[key]=0;
+   if(source==key)source=-1;
+  }
   if(empty&&value>0){rewindClock();}
   if(heldCount()==0){stop(emit);rewindClock();}
  }
  template<class Emit>void sustain(int channel,bool value,Emit&&emit){
-  pedal[channel]=value;if(!value)for(int n=0;n<128;++n)if(!down[channel*128+n])velocity[channel*128+n]=0;
+  pedal[channel]=value;if(!value)for(int n=0;n<128;++n)if(!down.held(channel,n)){
+   velocity[channel*128+n]=0;
+   if(source==channel*128+n)source=-1;
+  }
   if(heldCount()==0){stop(emit);rewindClock();}
  }
  template<class Emit>void clearChannel(int channel,Emit&&emit){
-  for(int n=0;n<128;++n){velocity[channel*128+n]=0;down[channel*128+n]=false;}pedal[channel]=false;
+  down.clear(channel);
+  for(int n=0;n<128;++n)velocity[channel*128+n]=0;pedal[channel]=false;
   if(active/128==channel&&active>=0)stop(emit);
-  if(source>=0&&source/128==channel)remaining=0;
+  if(source>=0&&source/128==channel)source=-1;
   if(heldCount()==0){rewindClock();}
  }
  template<class Emit,class Render>void render(int frames,double sampleRate,double bpm,int division,int mode,int octaves,double gate,Emit&&emit,Render&&audio,const ArpPattern& pattern={},unsigned part=0){

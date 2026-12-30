@@ -22,6 +22,8 @@ int main(){
  check(stolen.count==4&&stolen.assignments[0].slot==4&&allocator.activeCount()==8,"steal oldest stack");
  allocator.pedal(0,true);
  allocator.noteOff(48,0);
+ for(int i=0;i<4;++i)check(allocator.state()[i].keyDown&&allocator.state()[i].gate,"retrigger needs a second release");
+ allocator.noteOff(48,0);
  for(int i=0;i<4;++i)check(!allocator.state()[i].keyDown&&allocator.state()[i].gate,"pedal holds stack");
  allocator.pedal(0,false);
  for(int i=0;i<4;++i)check(!allocator.state()[i].gate,"pedal releases stack");

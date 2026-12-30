@@ -270,6 +270,7 @@ class Synth {
 #endif
  double sr=48000,freeLfoPhase=0,freeLfo2Phase=0,freeLfo3Phase=0,freeLfo4Phase=0;std::uint64_t clock=0;std::array<Voice,8> voices{};MemoryDrive memory,wideLeft,wideRight;
  bool wideRunning=false;
+ bool needsStartup=true;
  void clearMix(){memory.clearSignal();wideRunning=false;}
  Parameters target{},current{};OscillatorBank bank;
  double voiceDriveGain=1,voiceDriveMix=0;
@@ -450,7 +451,12 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   }
   voice.keyDown=false;
  }
+ // An edit after a note-on is live even when both events share sample zero.
+ void beginPlayback(){
+  if(needsStartup){primeParameters(true);needsStartup=false;}
+ }
  void startVoice(Voice* chosen,const Event&e){
+  beginPlayback();
   if(motionLane.enabled&&motionLane.restartOnNote){motionPhase=0;motionWaiting=false;}
   if(mpePitch&&e.channel!=0&&heldVoices(e.channel)==0){
    bend[e.channel]=bendTarget[e.channel];
@@ -632,7 +638,7 @@ public:
 #endif
  bool prepare(double rate){if(!std::isfinite(rate)||rate<44100||rate>192000)return false;sr=rate;bank.prepare();reset();return true;}
  void setMpePitch(bool enabled){mpePitch=enabled;bend={};bendTarget={};memberPressure={};memberPressureTarget={};memberTimbre={};memberTimbreTarget={};}
- void reset(){intervalGlideMs=20;setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};motionLane={};motionPhase=motionIncrement=motionValue=0;motionWaiting=false;}
+ void reset(){needsStartup=true;intervalGlideMs=20;setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};motionLane={};motionPhase=motionIncrement=motionValue=0;motionWaiting=false;}
  // Called after block parameter dispatch. A custom glide starts from the
  // sounding pitch, never from a stale patch interval on an idle instrument.
  void setSawBanks(int word){if(word>=0&&word<9)sawBanks=word;}
@@ -666,7 +672,20 @@ public:
  double studyBaseCutoff()const{return current.cutoff;}
 #endif
  std::size_t activeVoices()const{std::size_t n=0;for(const auto&v:voices)n+=v.active;return n;}
- void primeParameters(){current=target;memory.prime(target);wideRunning=false;for(int i=0;i<3;++i)filterWeights[i]=target.filterFamily==i+1?1.:0.;}
+ void primeParameters(bool preserveFreeClocks=false){
+  // Free LFOs integrate the rate even during silence. Removing the original
+  // rate ramp permanently shifts their phase in existing arrangements.
+  const double rate1=current.lfoRate,rate2=current.lfo2Rate,rate3=current.lfo3Rate,rate4=current.lfo4Rate;
+  current=target;
+  if(preserveFreeClocks){
+   if(!target.lfoRetrigger)current.lfoRate=rate1;
+   if(!target.lfo2Retrigger)current.lfo2Rate=rate2;
+   if(!target.lfo3Retrigger)current.lfo3Rate=rate3;
+   if(!target.lfo4Retrigger)current.lfo4Rate=rate4;
+  }
+  memory.prime(target);wideRunning=false;
+  for(int i=0;i<3;++i)filterWeights[i]=target.filterFamily==i+1?1.:0.;
+ }
  std::size_t heldVoices(int channel=-1)const{std::size_t n=0;for(const auto&v:voices)if(v.active&&v.keyDown&&(channel<0||v.channel==channel))++n;return n;}
  bool sounding(int note,int channel)const{for(const auto&v:voices)if(v.active&&v.note==note&&v.channel==channel)return true;return false;}
  // Explicit slot assignment for the separate multi-part allocator. The normal
@@ -724,6 +743,7 @@ public:
   const double intervalSmooth=intervalGlideMs==20?smooth:intervalStep;
   for(std::size_t i=0;i<frames;++i){
    while(j<count&&events[j].offset==i)apply(events[j++]);
+   if(i==0)beginPlayback();
    if(motionLane.enabled){
     motionValue=motionLane.sample(motionPhase);
     if(!motionWaiting){

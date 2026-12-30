@@ -160,6 +160,7 @@ public:
      if(!playing[p].mono){poly|=1u<<p;continue;}
      const auto&zone=allocator.layout()[p];
      if(!zone.voices||(!zoneChecked&&(e.note<zone.low||e.note>zone.high))||(zone.channel>=0&&zone.channel!=e.channel))continue;
+     allocator.monoPress(p,e.note,e.channel);
      const bool overlap=keys[p].count>0;
      keys[p].push(128*e.channel+e.note,e.value);
      monoKey(p,e,overlap);
@@ -177,8 +178,8 @@ public:
     }
     return;
    }
+   mask=allocator.noteOff(e.note,e.channel,mask);
    releaseKeys(e.note,e.channel,false,mask);
-   allocator.noteOff(e.note,e.channel,mask);
   }else if(e.kind==EventKind::Sustain)allocator.pedal(e.channel,e.value>=.5,mask);
   else if(e.kind==EventKind::ChannelAllOff)allocator.allNotesOff(e.channel);
   else if(e.kind==EventKind::ChannelAllSoundOff)allocator.allSoundOff(e.channel);
