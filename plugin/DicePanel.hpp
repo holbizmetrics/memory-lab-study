@@ -28,13 +28,15 @@ class DicePanel final:public juce::Component {
              "Release held notes after a roll. SAVE a sound you want to keep.";
   refresh();
  }
- juce::String arpTargets()const{
+public:
+ juce::String targetList()const{
   auto selected=memorylab::randomizer::targets(processor);
   juce::String list;
-  for(int i=0;i<4;++i)if(selected[i]&&memorylab::randomizer::canVaryArp(processor,i))
+  for(int i=0;i<4;++i)if(selected[i]&&(!processor.randomizerSession.arpPage||memorylab::randomizer::canVaryArp(processor,i)))
    list<<"  P"<<i+1;
   return list;
  }
+private:
  juce::String message()const{
   if(needsPartSelection())return "Check a part above or click SELECT ALL.";
   const auto& s=processor.randomizerSession;
@@ -176,7 +178,7 @@ public:
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(14.f)));
   if(processor.randomizerSession.arpPage){
    g.drawFittedText("Vary Independent arpeggiators. Sound, routing, loop length and step pitches stay as set.",40,68,680,32,juce::Justification::topLeft,2);
-   const auto parts=arpTargets();
+   const auto parts=targetList();
    g.setColour(parts.isEmpty()?muted:amber);
    g.drawText(parts.isEmpty()?juce::String("NO ARP TARGETS"):"WILL ROLL"+parts,435,251,375,38,juce::Justification::centredLeft);
   }else{

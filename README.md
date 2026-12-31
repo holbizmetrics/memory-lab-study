@@ -1,8 +1,9 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.43 alpha.2](releases/v0.43.0-alpha.2.md).
+The current instrument is [0.43 alpha.3](releases/v0.43.0-alpha.3.md).
 
-To [link knobs](plugin/LINKED-KNOBS.md), choose **Relative** above the
+Use **EDIT PART** in the header to switch between parts on the current page.
+To [link knobs](plugin/LINKED-KNOBS.md), select P1, choose **Relative** above the
 keyboard, check P1 and P3, then turn cutoff on P1. Watch both values as
 you sweep. Try **Wrap** or choose **Absolute** to match values.
 

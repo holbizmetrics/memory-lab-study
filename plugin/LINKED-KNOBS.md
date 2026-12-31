@@ -13,11 +13,21 @@ to form a group. Changing the mode or the checkboxes moves no knobs.
 - **Wrap** applies to Relative. A follower stays at the exact minimum or
   maximum until you cross it. Beyond that point it continues from the
   other end. The knob under your hand still stops at its limits.
+  Wrap stays visible in Off and Absolute. Returning to Relative restores
+  the previous Wrap choice.
 
-Any checked part can lead. Choose **PARTS → EDIT PART** to change which
-part you are editing. Unchecked parts edit alone. The group is independent
-of playback, so you can prepare an inactive part. The numbers beside the
-checkboxes show the focused knob on the checked parts.
+Choose **EDIT PART** in the header to switch between parts on the current
+page. The selected tab controls which part you edit. **GROUP** checkboxes
+control which knobs move together. The header says who leads and lists
+the followers. Select a different checked tab to lead from that part.
+Unchecked parts edit alone. The numbers beside the checkboxes show
+the focused knob on the checked parts.
+
+You can edit inactive parts. Selecting a tab leaves playback, the Link
+group and Multi-Part Dice targets alone. Single-part Dice follows the
+selected tab. The Dice header lists targets separately, excluding Global
+and Off arpeggiators on the ARP Dice page. In PART ARPS, use the EDIT
+button on the desired row to open its rhythm editor.
 
 ## Try it with Crosswind
 
@@ -34,8 +44,9 @@ Linking applies to direct edits of the eight rotary controls, including
 their typed values and double-click resets. The global arpeggiator controls,
 right-hand output fader, routing, switches and pattern editors are outside
 the group. The rotary OUTPUT controls on the oscillator mix and modern
-filter pages do link. Wrap can take a quiet follower straight to a high
-level, so use the right-hand fader for individual level adjustments.
+filter pages do link. Relative OUTPUT edits always stop at the
+limits, even with Wrap enabled. The original level offset returns as you
+turn back. Use the right-hand fader for individual level adjustments.
 Changing a knob can update a follower's stored setting even if its filter
 or clock mode makes that setting inaudible.
 

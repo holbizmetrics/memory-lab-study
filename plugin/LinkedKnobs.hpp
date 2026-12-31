@@ -20,6 +20,7 @@ class LinkStrip final : public juce::Component {
  juce::String focus;
  Settings::Positions* offsets=nullptr;
  juce::Slider* source=nullptr;
+ bool allowWrap=false;
  std::array<juce::RangedAudioParameter*,4> parameters{};
  std::array<bool,4> open{};
 
@@ -35,7 +36,12 @@ class LinkStrip final : public juce::Component {
    parts[i].setVisible(settings.mode!=Settings::Off);
    parts[i].setToggleState(includes(i),juce::dontSendNotification);
   }
-  wrap.setVisible(settings.mode==Settings::Relative);
+  const bool relativeMode=settings.mode==Settings::Relative;
+  wrap.setEnabled(relativeMode);
+  wrap.setButtonText(relativeMode?"WRAP":"WRAP (REL)");
+  wrap.setToggleState(relativeMode&&settings.wrap,juce::dontSendNotification);
+  wrap.setTooltip(relativeMode?"Followers crossing a limit continue at the opposite end. Output always stops at the limit.":
+                               "Choose Relative to enable Wrap. Absolute matches values directly.");
   repaint();
  }
  static float relative(float base,float delta,bool loop,const juce::NormalisableRange<float>& range){
@@ -68,20 +74,28 @@ public:
    auto& b=parts[i];
    addChildComponent(b);b.setButtonText("P"+juce::String(i+1));
    b.setComponentID("linkPart"+juce::String(i+1));
-   b.setTooltip("Link this part in both directions, even when it is not playing. Unchecked parts edit independently.");
+   b.setTooltip("Include this part in the link group. Choose the leader with EDIT PART above. Dice has separate targets.");
    b.onClick=[this,i]{
     if(parts[i].getToggleState())settings.mask|=1u<<i;
     else settings.mask&=~(1u<<i);
     changed();
    };
   }
-  addChildComponent(wrap);wrap.setComponentID("linkWrap");
-  wrap.setToggleState(settings.wrap,juce::dontSendNotification);
-  wrap.setTooltip("Relative only. Followers crossing a limit continue at the opposite end.");
+  addAndMakeVisible(wrap);wrap.setComponentID("linkWrap");
   wrap.onClick=[this]{settings.wrap=wrap.getToggleState();changed();};
   refresh();
  }
  ~LinkStrip()override{finish();}
+ juce::String editStatus()const{
+  const int leader=processor.editingPart.load();
+  const auto part="P"+juce::String(leader+1);
+  if(settings.mode==Settings::Off)return part+" edits alone";
+  if(!includes(leader))return part+" outside link group";
+  if(!grouped(leader))return part+"   /   Check another part to link";
+  juce::String info=part+" leads";
+  for(int i=0;i<4;++i)if(i!=leader&&includes(i))info<<"   P"<<i+1;
+  return info;
+ }
  void showKnob(const juce::String& id){focus=id;repaint();}
  void begin(juce::Slider& slider,const juce::String& id){
   finish();
@@ -103,6 +117,7 @@ public:
   }
   offsets=&pos;
   source=&slider;
+  allowWrap=id!="volume";
  }
  void move(juce::Slider& slider){
   if(source!=&slider||!offsets)return;
@@ -116,7 +131,7 @@ public:
   for(int i=0;i<4;++i)if(i!=leader&&includes(i)){
    auto* target=parameters[i];
    const float desired=settings.mode==Settings::Absolute?value:
-    relative(pos.origin[i],delta,settings.wrap,target->getNormalisableRange());
+    relative(pos.origin[i],delta,settings.wrap&&allowWrap,target->getNormalisableRange());
    const float snapped=target->convertTo0to1(target->convertFrom0to1(desired));
    if(!juce::approximatelyEqual(target->getValue(),snapped)){
     if(!open[i]){target->beginChangeGesture();open[i]=true;}
@@ -135,8 +150,8 @@ public:
  }
  void resized()override{
   mode.setBounds(50,1,126,28);
-  for(int i=0;i<4;++i)parts[i].setBounds(186+i*54,0,53,30);
-  wrap.setBounds(406,0,90,30);
+  for(int i=0;i<4;++i)parts[i].setBounds(246+i*54,0,53,30);
+  wrap.setBounds(462,0,108,30);
  }
  void paint(juce::Graphics& g)override{
   const bool active=settings.mode!=Settings::Off;
@@ -144,17 +159,20 @@ public:
   g.setColour(active?amber:muted);
   g.drawText("LINK",0,0,48,30,juce::Justification::centredLeft);
   const int leader=processor.editingPart.load();
+  if(active)g.drawText("GROUP",184,0,60,30,juce::Justification::centred);
+  else g.drawText("Choose Relative to use Wrap",190,0,270,30,juce::Justification::centredLeft);
   juce::String info;
-  if(!active)info="Drag to edit    |    Double-click to restore    |    Click a value to type";
+  if(!active)info="Double-click to reset   /   Click value to type";
   else if(!includes(leader))info="P"+juce::String(leader+1)+" edits alone. Check it to join.";
   else if(!grouped(leader))info="Choose another part to follow P"+juce::String(leader+1)+".";
   else if(focus.startsWith("arp"))info="Global ARP controls are shared.";
-  else if(focus.isEmpty())info="Select a linked part and turn a knob.";
+  else if(focus.isEmpty())info="Choose EDIT PART above to change leader.";
+  else if(focus=="volume"&&settings.mode==Settings::Relative&&settings.wrap)info="OUTPUT stops at limits for level safety.";
   else for(int i=0;i<4;++i)if(includes(i)){
    auto* parameter=processor.state.getParameter(MemoryLabProcessor::partId(i,focus));
    if(parameter)info<<"P"<<i+1<<"  "<<parameter->getText(parameter->getValue(),12)<<"     ";
   }
-  const int left=active?500:192;
+  const int left=573;
   g.setColour(active?mint:muted);g.setFont(juce::Font(juce::FontOptions(13.f)));
   g.drawFittedText(info,left,0,getWidth()-left,30,juce::Justification::centredLeft,1);
  }
