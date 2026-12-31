@@ -171,6 +171,7 @@ private:
  std::array<std::atomic<float>*,4> postFilterAmpValues{};
  std::array<int,4> previousPostFilterAmp{{-1,-1,-1,-1}};
  std::array<std::atomic<float>*,4> mpePressureValues{},mpeTimbreValues{},env3Lfo1Values{},extendedLowPassValues{};
+ std::array<std::array<std::atomic<float>*,6>,4> bankValues{};
  std::array<float,4> previousMpePressure{},previousMpeTimbre{},previousEnv3Lfo1{},previousExtendedLowPass{};
  std::array<std::atomic<float>*,4> unisonSizeValues{},unisonDetuneValues{};
  std::array<float,4> previousUnisonSize{},previousUnisonDetune{};

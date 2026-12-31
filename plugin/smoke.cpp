@@ -7,6 +7,14 @@ double power(const juce::AudioBuffer<float>&b){double sum=0;for(int i=0;i<b.getN
 juce::Component* find(juce::Component&root,const juce::String&id){if(root.getComponentID()==id)return &root;for(auto*child:root.getChildren())if(auto*match=find(*child,id))return match;return nullptr;}
 #include "automation-checks.hpp"
 #include "uia-lifecycle-checks.hpp"
+#include "Patch.hpp"
+// Legacy fixtures omit the 24 controls appended in 0.44.
+void stripSawShape(juce::XmlElement& root){
+ for(int i=root.getNumChildElements()-1;i>=0;--i){
+  auto* entry=root.getChildElement(i);
+  if(memorylab::patch::isSawShape(entry->getStringAttribute("id")))root.removeChildElement(entry,true);
+ }
+}
 #include "patch-checks.hpp"
 #include "voice-drive-checks.hpp"
 #include "oscillator-checks.hpp"
@@ -109,7 +117,7 @@ int main(int argc,char**argv){
   mpePitchAudioChecks(*processor);
   const auto patch=memorylab::patch::encode(*processor);
   auto older=juce::parseXML(patch);
-  older->setAttribute("schemaVersion",22);
+  older->setAttribute("schemaVersion",22);stripSawShape(*older);
   auto* option=older->getChildByAttribute("id","mpePitch");
   check(option!=nullptr,"MPE patch mode");
   older->removeChildElement(option,true);
@@ -146,7 +154,7 @@ int main(int argc,char**argv){
   set(*p,"part2__env3Lfo1Depth",.55f);
   const auto patch=memorylab::patch::encode(*p);
   auto old=juce::parseXML(patch);
-  old->setAttribute("schemaVersion",25);
+  old->setAttribute("schemaVersion",25);stripSawShape(*old);
   for(int i=old->getNumChildElements()-1;i>=0;--i){
    auto* entry=old->getChildElement(i);
    if((entry->getStringAttribute("id").endsWith("env3Lfo1Depth")||entry->getStringAttribute("id").endsWith("extendedLowPass")))old->removeChildElement(entry,true);
@@ -180,7 +188,7 @@ int main(int argc,char**argv){
   set(*p,"mpePressureDepth",1.5f);
   const auto patch=memorylab::patch::encode(*p);
   auto old=juce::parseXML(patch);
-  old->setAttribute("schemaVersion",23);
+  old->setAttribute("schemaVersion",23);stripSawShape(*old);
   for(int i=old->getNumChildElements()-1;i>=0;--i){
    auto* entry=old->getChildElement(i);
    if(entry->getStringAttribute("id").endsWith("mpePressureDepth")||entry->getStringAttribute("id").endsWith("mpeTimbreDepth")||(entry->getStringAttribute("id").endsWith("env3Lfo1Depth")||entry->getStringAttribute("id").endsWith("extendedLowPass")))old->removeChildElement(entry,true);
@@ -215,7 +223,7 @@ int main(int argc,char**argv){
   set(*p,"part2__mpeTimbreDepth",-1);
   const auto patch=memorylab::patch::encode(*p);
   auto old=juce::parseXML(patch);
-  old->setAttribute("schemaVersion",24);
+  old->setAttribute("schemaVersion",24);stripSawShape(*old);
   for(int i=old->getNumChildElements()-1;i>=0;--i){
    auto* entry=old->getChildElement(i);
    if(entry->getStringAttribute("id").endsWith("mpeTimbreDepth")||(entry->getStringAttribute("id").endsWith("env3Lfo1Depth")||entry->getStringAttribute("id").endsWith("extendedLowPass")))old->removeChildElement(entry,true);
@@ -352,6 +360,17 @@ int main(int argc,char**argv){
   for(int source:{3,4}){auto*b=dynamic_cast<juce::Button*>(find(*editor,"env"+juce::String(source)+"Page"));b->onClick();snapshot(("env"+std::to_string(source)+".png").c_str());editor->setSize(832,592);snapshot(("env"+std::to_string(source)+"-compact.png").c_str());editor->setSize(1040,740);}
   {auto*b=dynamic_cast<juce::Button*>(find(*editor,"envelopeRoutesPage"));b->onClick();snapshot("envelope-routes.png");editor->setSize(832,592);snapshot("envelope-routes-compact.png");editor->setSize(1040,740);}
   {auto*b=dynamic_cast<juce::Button*>(find(*editor,"oscMixPage"));b->onClick();snapshot("osc-mix.png");editor->setSize(832,592);snapshot("osc-mix-compact.png");editor->setSize(1040,740);}
+  {
+   const auto before=memorylab::patch::encode(*processor);
+   auto* b=dynamic_cast<juce::Button*>(find(*editor,"sawPage"));
+   check(b&&b->isVisible(),"saw page");
+   b->onClick();processor->setSawBanks(0,7);
+   set(*processor,"osc2SawLevel",.35f);set(*processor,"sawLevel",.45f);
+   set(*processor,"bank1Spacing",55);set(*processor,"bank2Detune",34);
+   set(*processor,"bank2Spacing",-45);set(*processor,"bank2Balance",-60);
+   snapshot("saw-banks.png");editor->setSize(832,592);snapshot("saw-banks-compact.png");
+   editor->setSize(1040,740);check(memorylab::patch::apply(*processor,before).wasOk(),"preview restore");
+  }
   {auto*b=dynamic_cast<juce::Button*>(find(*editor,"osc1PwmPage"));check(b&&bool(b->onClick),"OSC 1 PWM preview page");b->onClick();snapshot("osc1-pwm.png");editor->setSize(832,592);snapshot("osc1-pwm-compact.png");editor->setSize(1040,740);}
   arpPage->onClick();processor->prepareToPlay(48000,512);for(int note:{60,63,67})processor->keyboard.noteOn(1,note,.8f);
   juce::AudioBuffer<float>arpAudio(2,512);juce::MidiBuffer arpMidi;double arpEnergy=0;

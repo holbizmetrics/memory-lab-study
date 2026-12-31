@@ -69,7 +69,7 @@ void playingChecks(){
  auto xml=juce::parseXML(saved);
  xml->setAttribute("playingMode2",31);
  check(patch::apply(*p,xml->toString()).failed(),"invalid keyboard mode accepted");verify();
- xml->setAttribute("schemaVersion",30);
+ xml->setAttribute("schemaVersion",30);stripSawShape(*xml);
  check(patch::apply(*p,xml->toString()).wasOk(),"legacy keyboard patch");
  for(auto& mode:p->playingModes)check(mode==Playing{}.encode(),"legacy keyboard defaults");
  std::cout<<"Keyboard playing checks passed."<<std::endl;

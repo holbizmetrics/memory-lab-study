@@ -121,7 +121,7 @@ inline void patternChecks(){
  check(other->patterns[2].load()==bass,"partial host state applied");
  old->setAttribute("version",35);juce::AudioProcessor::copyXmlToBinary(*old,host);
  other->setStateInformation(host.getData(),int(host.getSize()));
- xml->setAttribute("schemaVersion",33);
+ xml->setAttribute("schemaVersion",33);stripSawShape(*xml);
  check(patch::apply(*p,xml->toString()).wasOk()&&patch::encode(*p)==patch::encode(*other),"old pattern migration");
  for(auto& a:p->patterns)check(a.load()==ArpPattern{},"legacy rhythm not straight");
  crosswindExample(*p);

@@ -3,7 +3,7 @@
 void unisonChecks(){
  auto p=std::make_unique<MemoryLabProcessor>();
  auto q=std::make_unique<MemoryLabProcessor>();
- check(p->getParameters().size()==530,"unison count");
+ check(p->getParameters().size()==554,"unison count");
  for(int part=0;part<4;++part){
   const auto modeId=MemoryLabProcessor::partId(part,"unisonSize");
   const auto detuneId=MemoryLabProcessor::partId(part,"unisonDetune");
@@ -24,7 +24,7 @@ void unisonChecks(){
  q->setStateInformation(host.getData(),int(host.getSize()));
  check(memorylab::patch::encode(*q)==encoded,"unison host recall");
  auto older=juce::parseXML(encoded);
- older->setAttribute("schemaVersion",21);
+ older->setAttribute("schemaVersion",21);stripSawShape(*older);
  for(int i=older->getNumChildElements()-1;i>=0;--i){
   auto* entry=older->getChildElement(i);
   const auto id=entry->getStringAttribute("id");

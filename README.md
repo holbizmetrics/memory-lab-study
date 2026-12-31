@@ -1,6 +1,9 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.43 alpha.3](releases/v0.43.0-alpha.3.md).
+The current instrument is [0.44 alpha.1](releases/v0.44.0-alpha.1.md).
+
+Open **OSC** and choose [**SAW BANKS**](plugin/SAW-BANKS.md) to shape each
+oscillator. Try seven saws, then adjust Width while holding a note.
 
 Use **EDIT PART** in the header to switch between parts on the current page.
 To [link knobs](plugin/LINKED-KNOBS.md), select P1, choose **Relative** above the

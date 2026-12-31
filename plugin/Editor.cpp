@@ -187,6 +187,16 @@ const std::array<Control,8>osc1Pwm{{
  {"osc1Width","OSC 1 WIDTH","","Base width of OSC 1 pulse before modulation."},
  {"osc1PulseLevel","OSC 1 PULSE","","Raise OSC 1 pulse level to hear its width modulation."}
 }};
+const std::array<Control,8>sawControls{{
+ {"sawLevel","SAW 1 LEVEL","","Oscillator 1 saw level. Choose S1 x7 or x9 below to hear the bank on new notes."},
+ {"bank1Detune","S1 WIDTH","cents per side","Outer pair detune. 18 cents restores the original range. At zero the saw phases remain distinct."},
+ {"bank1Balance","S1 CENTRE","-100 sides / 0 equal / +100 centre","Blend the detuned saws toward a single centre. Turn down the level before boosting the centre."},
+ {"bank1Spacing","S1 SPACING","-100 outer / 0 even / +100 inner","Move the inner pairs toward the edges or centre while the outer pair stays put."},
+ {"osc2SawLevel","SAW 2 LEVEL","","Oscillator 2 saw level. Choose S2 x7 or x9 below to hear the bank on new notes."},
+ {"bank2Detune","S2 WIDTH","cents per side","Outer pair detune around oscillator 2. OSC tuning still sets the centre pitch."},
+ {"bank2Balance","S2 CENTRE","-100 sides / 0 equal / +100 centre","Blend the detuned saws toward a single centre. Turn down the level before boosting the centre."},
+ {"bank2Spacing","S2 SPACING","-100 outer / 0 even / +100 inner","Move the inner pairs toward the edges or centre while the outer pair stays put."}
+}};
 const std::array<Control,8>oscMix{{
  {"sawLevel","OSC 1 SAW","","Oscillator 1 saw level. Zero mutes this source."},
  {"osc1PulseLevel","OSC 1 PULSE","","Oscillator 1 pulse level, at the same pitch/phase core as OSC 1 saw. Zero bypasses."},
@@ -358,7 +368,7 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
  std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>phaseAttachment,extendedLowPassAttachment;
  juce::ToggleButton extendedLowPass{"EXTENDED LP BW"};
  bool isMotion=false,isEnvelope=false,binding=false;int pageIndex=0,selected=2;float meter=0;
- const auto&controls()const{return pageIndex==25?osc1Pwm:pageIndex==24?filterModControls:pageIndex==22?modernControls:pageIndex==21?oscMix:pageIndex==20?envelopeRoutes:pageIndex==18?env3Controls:pageIndex==19?env4Controls:pageIndex==14?motion3:pageIndex==15?motion3Clock:pageIndex==16?motion4:pageIndex==17?motion4Clock:pageIndex==12?motion2:pageIndex==13?motion2Clock:pageIndex==10?expressionControls:pageIndex==0?voice:pageIndex==8?motionClock:pageIndex==1?motion:pageIndex==2?ampControls:pageIndex==3?filterControls:pageIndex==4?arpControls:pageIndex==5?driveControls:pageIndex==6?oscControls:familyControls;}
+ const auto&controls()const{return pageIndex==28?sawControls:pageIndex==25?osc1Pwm:pageIndex==24?filterModControls:pageIndex==22?modernControls:pageIndex==21?oscMix:pageIndex==20?envelopeRoutes:pageIndex==18?env3Controls:pageIndex==19?env4Controls:pageIndex==14?motion3:pageIndex==15?motion3Clock:pageIndex==16?motion4:pageIndex==17?motion4Clock:pageIndex==12?motion2:pageIndex==13?motion2Clock:pageIndex==10?expressionControls:pageIndex==0?voice:pageIndex==8?motionClock:pageIndex==1?motion:pageIndex==2?ampControls:pageIndex==3?filterControls:pageIndex==4?arpControls:pageIndex==5?driveControls:pageIndex==6?oscControls:familyControls;}
  float value(const char*id)const{return processor.state.getRawParameterValue(processor.editId(id))->load();}
  void select(int index){
   selected=index;
@@ -366,7 +376,7 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
   for(int i=0;i<8;++i){knobs[std::size_t(i)].slider.getProperties().set("selected",i==selected);knobs[std::size_t(i)].slider.repaint();}
   repaint();
  }
- juce::TextButton sawButtons[2];
+ juce::TextButton sawButtons[2],sawPage{"SAW BANKS"};
  void refreshSawBanks(){
   if(!sawButtons[0].isVisible())return;
   const int word=processor.sawBanks[processor.editingPart.load()].load();
@@ -386,7 +396,10 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
   if(next==9)dicePanel.refresh();
   linkStrip.finish();
   linkStrip.setVisible(next!=9&&next!=11&&next!=26&&next!=27);
-  for(auto& b:sawButtons)b.setVisible(next==21);
+  const bool oscSection=next==6||next==21||next==25||next==28;
+  sawPage.setVisible(oscSection);
+  sawPage.setToggleState(next==28,juce::dontSendNotification);
+  for(auto& b:sawButtons)b.setVisible(next==21||next==28);
   refreshSawBanks();
   glide.setVisible(next==6);
   refreshGlide();
@@ -399,7 +412,7 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
   extendedLowPassAttachment.reset();
   extendedLowPass.setVisible(next==22);
   if(next==22)extendedLowPassAttachment=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.state,processor.editId("extendedLowPass"),extendedLowPass);
-  pageIndex=next;filterModRoutesPage.setVisible(next==7||next==22||next==24);filterModRoutesPage.setToggleState(next==24,juce::dontSendNotification);partPanel.setVisible(next==23);partsPage.setToggleState(next==23,juce::dontSendNotification);filterFamiliesPage.setVisible(next==7||next==22||next==24);modernFilterPage.setVisible(next==7||next==22||next==24);filterFamiliesPage.setToggleState(next==7,juce::dontSendNotification);modernFilterPage.setToggleState(next==22,juce::dontSendNotification);oscTuningPage.setVisible(next==6||next==21||next==25);oscMixPage.setVisible(next==6||next==21||next==25);oscTuningPage.setToggleState(next==6,juce::dontSendNotification);oscMixPage.setToggleState(next==21,juce::dontSendNotification);osc1PwmPage.setVisible(next==6||next==21||next==25);osc1PwmPage.setToggleState(next==25,juce::dontSendNotification);presetPanel.setVisible(next==11);presetPage.setToggleState(next==11,juce::dontSendNotification);dicePanel.setVisible(next==9);dicePage.setToggleState(next==9,juce::dontSendNotification);isMotion=next==1||next==8||(next>=12&&next<=17);isEnvelope=next==2||next==3||next==18||next==19||next==20;envelopeRoutesPage.setVisible(isEnvelope);envelopeRoutesPage.setToggleState(next==20,juce::dontSendNotification);env3Page.setVisible(isEnvelope);env4Page.setVisible(isEnvelope);env3Page.setToggleState(next==18,juce::dontSendNotification);env4Page.setToggleState(next==19,juce::dontSendNotification);binding=true;voicePage.setToggleState(next==0||next==10,juce::dontSendNotification);motionPage.setToggleState(isMotion,juce::dontSendNotification);envelopePage.setToggleState(isEnvelope,juce::dontSendNotification);arpPage.setToggleState(next==4||next==27,juce::dontSendNotification);drivePage.setToggleState(next==5,juce::dontSendNotification);oscPage.setToggleState(next==6||next==21||next==25,juce::dontSendNotification);familyPage.setToggleState(next==7||next==22||next==24,juce::dontSendNotification);ampPage.setToggleState(next==2,juce::dontSendNotification);filterPage.setToggleState(next==3,juce::dontSendNotification);ampPage.setVisible(isEnvelope);filterPage.setVisible(isEnvelope);motion2Page.setVisible(isMotion);motion2ClockPage.setVisible(isMotion);motion2Page.setToggleState(next==12,juce::dontSendNotification);motion2ClockPage.setToggleState(next==13,juce::dontSendNotification);motion3Page.setVisible(isMotion);motion3ClockPage.setVisible(isMotion);motion3Page.setToggleState(next==14,juce::dontSendNotification);motion3ClockPage.setToggleState(next==15,juce::dontSendNotification);motion4Page.setVisible(isMotion);motion4ClockPage.setVisible(isMotion);motion4Page.setToggleState(next==16,juce::dontSendNotification);motion4ClockPage.setToggleState(next==17,juce::dontSendNotification);motionControlsPage.setVisible(isMotion);motionClockPage.setVisible(isMotion);motionControlsPage.setToggleState(next==1,juce::dontSendNotification);motionClockPage.setToggleState(next==8,juce::dontSendNotification);voiceSoundPage.setVisible(next==0||next==10);expressionPage.setVisible(next==0||next==10);voiceSoundPage.setToggleState(next==0,juce::dontSendNotification);expressionPage.setToggleState(next==10,juce::dontSendNotification);
+  pageIndex=next;filterModRoutesPage.setVisible(next==7||next==22||next==24);filterModRoutesPage.setToggleState(next==24,juce::dontSendNotification);partPanel.setVisible(next==23);partsPage.setToggleState(next==23,juce::dontSendNotification);filterFamiliesPage.setVisible(next==7||next==22||next==24);modernFilterPage.setVisible(next==7||next==22||next==24);filterFamiliesPage.setToggleState(next==7,juce::dontSendNotification);modernFilterPage.setToggleState(next==22,juce::dontSendNotification);oscTuningPage.setVisible(oscSection);oscMixPage.setVisible(oscSection);oscTuningPage.setToggleState(next==6,juce::dontSendNotification);oscMixPage.setToggleState(next==21,juce::dontSendNotification);osc1PwmPage.setVisible(oscSection);osc1PwmPage.setToggleState(next==25,juce::dontSendNotification);presetPanel.setVisible(next==11);presetPage.setToggleState(next==11,juce::dontSendNotification);dicePanel.setVisible(next==9);dicePage.setToggleState(next==9,juce::dontSendNotification);isMotion=next==1||next==8||(next>=12&&next<=17);isEnvelope=next==2||next==3||next==18||next==19||next==20;envelopeRoutesPage.setVisible(isEnvelope);envelopeRoutesPage.setToggleState(next==20,juce::dontSendNotification);env3Page.setVisible(isEnvelope);env4Page.setVisible(isEnvelope);env3Page.setToggleState(next==18,juce::dontSendNotification);env4Page.setToggleState(next==19,juce::dontSendNotification);binding=true;voicePage.setToggleState(next==0||next==10,juce::dontSendNotification);motionPage.setToggleState(isMotion,juce::dontSendNotification);envelopePage.setToggleState(isEnvelope,juce::dontSendNotification);arpPage.setToggleState(next==4||next==27,juce::dontSendNotification);drivePage.setToggleState(next==5,juce::dontSendNotification);oscPage.setToggleState(oscSection,juce::dontSendNotification);familyPage.setToggleState(next==7||next==22||next==24,juce::dontSendNotification);ampPage.setToggleState(next==2,juce::dontSendNotification);filterPage.setToggleState(next==3,juce::dontSendNotification);ampPage.setVisible(isEnvelope);filterPage.setVisible(isEnvelope);motion2Page.setVisible(isMotion);motion2ClockPage.setVisible(isMotion);motion2Page.setToggleState(next==12,juce::dontSendNotification);motion2ClockPage.setToggleState(next==13,juce::dontSendNotification);motion3Page.setVisible(isMotion);motion3ClockPage.setVisible(isMotion);motion3Page.setToggleState(next==14,juce::dontSendNotification);motion3ClockPage.setToggleState(next==15,juce::dontSendNotification);motion4Page.setVisible(isMotion);motion4ClockPage.setVisible(isMotion);motion4Page.setToggleState(next==16,juce::dontSendNotification);motion4ClockPage.setToggleState(next==17,juce::dontSendNotification);motionControlsPage.setVisible(isMotion);motionClockPage.setVisible(isMotion);motionControlsPage.setToggleState(next==1,juce::dontSendNotification);motionClockPage.setToggleState(next==8,juce::dontSendNotification);voiceSoundPage.setVisible(next==0||next==10);expressionPage.setVisible(next==0||next==10);voiceSoundPage.setToggleState(next==0,juce::dontSendNotification);expressionPage.setToggleState(next==10,juce::dontSendNotification);
   for(int i=0;i<8;++i){auto&k=knobs[std::size_t(i)];const auto&c=controls()[std::size_t(i)];k.attachment.reset();k.slider.setVisible(next!=9&&next!=11&&next!=23&&next!=26&&next!=27);k.label.setVisible(next!=9&&next!=11&&next!=23&&next!=26&&next!=27);k.label.setText(c.name,juce::dontSendNotification);k.slider.setName(c.name);k.slider.setTooltip(c.help);
    k.slider.setComponentID(processor.editId(c.id));k.attachment=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.state,processor.editId(c.id),k.slider);
    k.slider.setDoubleClickReturnValue(true,processor.state.getParameter(processor.editId(c.id))->convertFrom0to1(processor.state.getParameter(processor.editId(c.id))->getDefaultValue()));
@@ -464,6 +477,41 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
   }g.setColour(colour);g.strokePath(path,juce::PathStrokeType(2));};
   curve(mint,value("ampVelocity"));if(!tracking)curve(amber,value("filterVelocity"));
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(11.f)));g.drawText(tracking?"C2 to C7 / C4 reference / cutoff limited to audio range":"Velocity 1 to 127 / mint: amplitude / amber: filter envelope",int(area.getX()),int(area.getBottom()+3),int(area.getWidth()),18,juce::Justification::centredLeft);
+ }
+ void sawGraph(juce::Graphics& g){
+  const auto word=processor.sawBanks[processor.editingPart.load()].load();
+  for(int osc=0;osc<2;++osc){
+   const int code=(osc?word/3:word%3),pairs=code==1?3:code==2?4:0;
+   const int base=osc*4,y=176+osc*65;
+   auto get=[&](int n){return double(value(sawControls[base+n].id));};
+   const memorylab::SawShape shape{get(1),get(2)*.01,get(3)*.01};
+   const auto colour=osc?amber:mint;
+   g.setColour(colour);
+   g.drawText("S"+juce::String(osc+1)+"  x"+juce::String(2*pairs+1),376,y-32,65,32,juce::Justification::centredLeft);
+   if(!pairs||get(0)==0){
+    g.setColour(muted);
+    g.drawText(!pairs?"Single saw. Choose x7 or x9 for new notes.":"Raise the saw level to hear this bank.",450,y-32,402,32,juce::Justification::centredLeft);
+    continue;
+   }
+   g.setColour(juce::Colour(0xff344943));
+   g.drawHorizontalLine(y,450,850);
+   for(int i=-2;i<=2;++i)g.drawVerticalLine(650+i*100,float(y-36),float(y+4));
+   // Heights show relative gains within a bank, independent of its level.
+   const double middle=shape.balance>=0?1+2*pairs*shape.balance:1+shape.balance;
+   const double side=shape.balance>=0?1-shape.balance:1-shape.balance/(2*pairs);
+   for(int i=-pairs;i<=pairs;++i){
+    const double cents=i==0?0:shape.cents(std::abs(i),pairs)*(i<0?-1:1);
+    const float x=float(650+200*cents/48);
+    const float h=float(34*(i?side:middle)/std::max(middle,side));
+    g.setColour(i?colour:white);
+    if(h>0)g.fillRect(x-1.5f,float(y)-h,3.f,h);
+   }
+  }
+  g.setColour(muted);
+  g.drawText("-48",430,250,40,20,juce::Justification::centred);
+  g.drawText("0 cents",610,250,80,20,juce::Justification::centred);
+  g.drawText("+48",830,250,40,20,juce::Justification::centred);
+  g.drawText("Count changes on new notes. Shape changes live.",376,273,488,21,juce::Justification::centredLeft);
  }
  void oscillatorGraph(juce::Graphics&g,juce::Rectangle<float>area){
   const char*labels[]{"OSC 1 / SAW","OSC 1 / PULSE","OSC 2 / SAW","OSC 2 / PULSE","WHITE NOISE"};
@@ -573,6 +621,8 @@ public:
   addAndMakeVisible(motion2Page);addAndMakeVisible(motion2ClockPage);motion2Page.setComponentID("motion2Page");motion2ClockPage.setComponentID("motion2ClockPage");motion2Page.onClick=[this]{page(12);};motion2ClockPage.onClick=[this]{page(13);};addAndMakeVisible(motion3Page);addAndMakeVisible(motion3ClockPage);motion3Page.setComponentID("motion3Page");motion3ClockPage.setComponentID("motion3ClockPage");motion3Page.onClick=[this]{page(14);};motion3ClockPage.onClick=[this]{page(15);};addAndMakeVisible(motion4Page);addAndMakeVisible(motion4ClockPage);motion4Page.setComponentID("motion4Page");motion4ClockPage.setComponentID("motion4ClockPage");motion4Page.onClick=[this]{page(16);};motion4ClockPage.onClick=[this]{page(17);};addAndMakeVisible(motionControlsPage);addAndMakeVisible(motionClockPage);motionControlsPage.setComponentID("motionControlsPage");motionClockPage.setComponentID("motionClockPage");motionControlsPage.onClick=[this]{page(1);};motionClockPage.onClick=[this]{page(8);};
   addAndMakeVisible(voicePage);addAndMakeVisible(motionPage);voicePage.setComponentID("voicePage");motionPage.setComponentID("motionPage");voicePage.onClick=[this]{page(false);};motionPage.onClick=[this]{page(true);};
   addAndMakeVisible(filterModRoutesPage);filterModRoutesPage.setComponentID("filterModRoutesPage");filterModRoutesPage.onClick=[this]{page(24);};addAndMakeVisible(filterFamiliesPage);addAndMakeVisible(modernFilterPage);filterFamiliesPage.setComponentID("filterFamiliesPage");modernFilterPage.setComponentID("modernFilterPage");filterFamiliesPage.onClick=[this]{page(7);};modernFilterPage.onClick=[this]{page(22);};
+  addChildComponent(sawPage);sawPage.setComponentID("sawPage");
+  sawPage.onClick=[this]{page(28);};
   addAndMakeVisible(oscTuningPage);addAndMakeVisible(oscMixPage);oscTuningPage.setComponentID("oscTuningPage");oscMixPage.setComponentID("oscMixPage");oscTuningPage.onClick=[this]{page(6);};oscMixPage.onClick=[this]{page(21);};addAndMakeVisible(osc1PwmPage);osc1PwmPage.setComponentID("osc1PwmPage");osc1PwmPage.onClick=[this]{page(25);};
   addAndMakeVisible(envelopeRoutesPage);envelopeRoutesPage.setComponentID("envelopeRoutesPage");envelopeRoutesPage.onClick=[this]{page(20);};
   addAndMakeVisible(env3Page);addAndMakeVisible(env4Page);env3Page.setComponentID("env3Page");env4Page.setComponentID("env4Page");env3Page.onClick=[this]{page(18);};env4Page.onClick=[this]{page(19);};
@@ -591,7 +641,8 @@ public:
   extendedLowPass.setBounds(727,526,165,30);filterModRoutesPage.setBounds(580,526,130,30);filterFamiliesPage.setBounds(300,526,130,30);modernFilterPage.setBounds(440,526,130,30);
   for(int i=0;i<2;++i)sawButtons[i].setBounds(720+i*90,526,84,30);
   glide.setBounds(802,526,92,30);
-  oscTuningPage.setBounds(300,526,130,30);oscMixPage.setBounds(440,526,130,30);osc1PwmPage.setBounds(580,526,130,30);
+  oscTuningPage.setBounds(300,526,92,30);oscMixPage.setBounds(400,526,76,30);
+  osc1PwmPage.setBounds(484,526,106,30);sawPage.setBounds(598,526,112,30);
   envelopeRoutesPage.setBounds(780,526,110,30);
   env3Page.setBounds(580,526,90,30);env4Page.setBounds(680,526,90,30);
   voiceSoundPage.setBounds(300,526,130,30);expressionPage.setBounds(440,526,130,30);
@@ -605,7 +656,7 @@ public:
   g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
   g.setColour(mint);g.setFont(juce::Font(juce::FontOptions(15.f)));g.drawText(processor.patchTitle(),31,51,300,21,juce::Justification::centredLeft,true);
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));
-  g.drawText("0.43a3",234,29,90,20,juce::Justification::centredLeft);
+  g.drawText("0.44a1",234,29,90,20,juce::Justification::centredLeft);
   g.drawText("EDIT PART",340,48,80,27,juce::Justification::centredLeft);
   g.setColour(processor.links.mode!=MemoryLabProcessor::LinkSession::Off&&linkStrip.isVisible()?amber:mint);
   g.setFont(juce::Font(juce::FontOptions(14.f)));
@@ -625,13 +676,13 @@ public:
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(13.f)));g.drawText(c.unit,61,197,260,20,juce::Justification::centredLeft);
   const bool profileInactive=std::string(c.id)=="profile"&&(std::round(value("filterFamily"))!=0||value("modernEnabled")>=.5f);
   g.drawFittedText(profileInactive?"Turn MODERN OFF and select CLASSIC to use high-pass / notch / low-pass profile.":c.help,60,229,285,61,juce::Justification::topLeft,3);
-  const bool env=isEnvelope||(isMotion&&std::string(c.id)=="filterEnv");g.setColour(muted);g.drawText(pageIndex==10?(std::string(c.id)=="keyTrack"?"KEYBOARD TRACKING / STATIC CUTOFF":"VELOCITY RESPONSE / SOURCE AND FILTER ENV"):(pageIndex==6||pageIndex==21||pageIndex==25)?"OSCILLATOR MIX / SOURCE LEVELS":pageIndex==5?"PER-VOICE DRIVE / STATIC TRANSFER":pageIndex==4?"ARPEGGIATOR / 16-STEP RHYTHM PREVIEW":env?(pageIndex==20?"ENVELOPE ROUTES / SOURCE CONTOUR":pageIndex==18?"ENVELOPE 3 / NEXT NOTE":pageIndex==19?"ENVELOPE 4 / NEXT NOTE":pageIndex==2?"AMPLITUDE ENVELOPE / NEXT NOTE":"FILTER ENVELOPE / NEXT NOTE"):isMotion?(juce::String("PER-VOICE LFO ")+juce::String(pageIndex>=12?2+(pageIndex-12)/2:1)+" / 1 SECOND"):(pageIndex==24?"BASE RESPONSE / MODULATION NOT SHOWN":"STATIC FILTER RESPONSE / 30 Hz - 18 kHz"),376,110,480,22,juce::Justification::centredLeft);
-  if(pageIndex==10)expressionGraph(g,{376,147,476,134});else if(pageIndex==6||pageIndex==21||pageIndex==25)oscillatorGraph(g,{376,147,476,134});else if(pageIndex==5)driveGraph(g,{376,147,476,134});else if(pageIndex==4)arpGraph(g,{376,147,476,134});else if(env)envelopeGraph(g,{376,147,476,134});else if(isMotion)motionGraph(g,{376,147,476,134});else filterGraph(g,{376,147,476,134});
+  const bool env=isEnvelope||(isMotion&&std::string(c.id)=="filterEnv");g.setColour(muted);g.drawText(pageIndex==28?"SAW BANKS / RELATIVE LEVEL BY DETUNE":pageIndex==10?(std::string(c.id)=="keyTrack"?"KEYBOARD TRACKING / STATIC CUTOFF":"VELOCITY RESPONSE / SOURCE AND FILTER ENV"):(pageIndex==6||pageIndex==21||pageIndex==25)?"OSCILLATOR MIX / SOURCE LEVELS":pageIndex==5?"PER-VOICE DRIVE / STATIC TRANSFER":pageIndex==4?"ARPEGGIATOR / 16-STEP RHYTHM PREVIEW":env?(pageIndex==20?"ENVELOPE ROUTES / SOURCE CONTOUR":pageIndex==18?"ENVELOPE 3 / NEXT NOTE":pageIndex==19?"ENVELOPE 4 / NEXT NOTE":pageIndex==2?"AMPLITUDE ENVELOPE / NEXT NOTE":"FILTER ENVELOPE / NEXT NOTE"):isMotion?(juce::String("PER-VOICE LFO ")+juce::String(pageIndex>=12?2+(pageIndex-12)/2:1)+" / 1 SECOND"):(pageIndex==24?"BASE RESPONSE / MODULATION NOT SHOWN":"STATIC FILTER RESPONSE / 30 Hz - 18 kHz"),376,110,480,22,juce::Justification::centredLeft);
+  if(pageIndex==28)sawGraph(g);else if(pageIndex==10)expressionGraph(g,{376,147,476,134});else if(pageIndex==6||pageIndex==21||pageIndex==25)oscillatorGraph(g,{376,147,476,134});else if(pageIndex==5)driveGraph(g,{376,147,476,134});else if(pageIndex==4)arpGraph(g,{376,147,476,134});else if(env)envelopeGraph(g,{376,147,476,134});else if(isMotion)motionGraph(g,{376,147,476,134});else filterGraph(g,{376,147,476,134});
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));g.drawText("P"+juce::String(processor.editingPart.load()+1)+" OUTPUT",916,108,94,24,juce::Justification::centred);g.drawText("LEVEL",916,471,94,20,juce::Justification::centred);
   g.setColour(juce::Colour(0xff30443b));g.fillRoundedRectangle(924,495,76,4,2);g.setColour(meter>.95f?amber:mint);g.fillRoundedRectangle(924,495,76*juce::jlimit(0.f,1.f,meter),4,2);
   if(glide.isVisible()){g.setColour(mint);g.drawText("OSC 2 GLIDE",714,526,85,30,juce::Justification::centred);}
   if(!motionLanePage.isVisible()&&!partArpPage.isVisible()){
-   g.setColour(muted);g.drawText(pageIndex==11?"SOUNDS / BROWSE / LOAD / UNDO":pageIndex==9?"DICE / Multi-Part targets are independent of LINK":(pageIndex==6||pageIndex==21||pageIndex==25||pageIndex==7||pageIndex==22||pageIndex==24)?"":pageIndex==5?"VOICE DRIVE / VOICE MIX / SHARED MEMORY DRIVE":pageIndex==4?"FIRST NOTE STARTS THE CLOCK / PEDAL HOLDS NOTES":isMotion?"":(pageIndex==0||pageIndex==10)?"Velocity / keyboard / pressure":isEnvelope?"":"SOURCES   /   FILTER   /   MEMORY DRIVE",(pageIndex==0||pageIndex==10)?600:(isEnvelope||isMotion)?780:320,531,(isEnvelope||isMotion||pageIndex==0||pageIndex==10)?290:570,22,juce::Justification::centredLeft);
+   g.setColour(muted);g.drawText(pageIndex==11?"SOUNDS / BROWSE / LOAD / UNDO":pageIndex==9?"DICE / Multi-Part targets are independent of LINK":(pageIndex==6||pageIndex==21||pageIndex==25||pageIndex==28||pageIndex==7||pageIndex==22||pageIndex==24)?"":pageIndex==5?"VOICE DRIVE / VOICE MIX / SHARED MEMORY DRIVE":pageIndex==4?"FIRST NOTE STARTS THE CLOCK / PEDAL HOLDS NOTES":isMotion?"":(pageIndex==0||pageIndex==10)?"Velocity / keyboard / pressure":isEnvelope?"":"SOURCES   /   FILTER   /   MEMORY DRIVE",(pageIndex==0||pageIndex==10)?600:(isEnvelope||isMotion)?780:320,531,(isEnvelope||isMotion||pageIndex==0||pageIndex==10)?290:570,22,juce::Justification::centredLeft);
   }
   if(!linkStrip.isVisible())g.drawText("Drag to edit    |    Double-click to restore a control    |    Click a value to type",40,567,850,20,juce::Justification::centredLeft);
   g.drawText(juce::String(processor.voiceCount.load())+" / 8 VOICES",34,704,180,20,juce::Justification::centredLeft);g.drawText("ORIGINAL SUBTRACTIVE INSTRUMENT STUDY",420,704,590,20,juce::Justification::centredRight);

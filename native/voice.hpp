@@ -199,18 +199,44 @@ public:
 };
 // The central saw retains the original phase. Satellites use a symmetric
 // +/-18-cent spread. Cache only identical increments; pitch remains audio-rate.
+// Shape is independent of the 1/7/9 count, which is latched at note-on.
+struct SawShape {
+ double width=18,balance=0,curve=0;
+ double cents(int pair,int pairs)const{
+  const double x=double(pair)/pairs;
+  return width*(x-curve*x*(1-x));
+ }
+};
 struct SawStack {
+ double balance=0,targetBalance=0,balanceStep=0;
+ int remaining=0;
  int extra=0;
  double lastStep=-1;
  const OscillatorBank* owner=nullptr;
  std::array<double,8> phases{},steps{},ratios{};
  std::array<OscillatorBank::FixedSaw,8> views{};
- void start(int code,double phase){
-  extra=code==1?6:code==2?8:0;
+ void tune(SawShape shape){
   lastStep=-1;
   for(int i=0;i<extra;++i){
-   const double x=(i%2?1.:-1.)*(1+i/2)/(extra/2);
-   ratios[i]=std::exp2(x*18/1200);
+   const double octaves=(i%2?1.:-1.)*shape.cents(1+i/2,extra/2)/1200;
+   ratios[i]=std::exp2(octaves);
+  }
+ }
+ void reshape(SawShape shape,double rate,bool retune){
+  if(!extra)return;
+  if(retune)tune(shape);
+  if(targetBalance!=shape.balance){
+   targetBalance=shape.balance;
+   remaining=std::max(1,int(.005*rate));
+   balanceStep=(targetBalance-balance)/remaining;
+  }
+ }
+ void start(int code,double phase,SawShape shape={}){
+  extra=code==1?6:code==2?8:0;
+  balance=targetBalance=shape.balance;
+  remaining=0;
+  tune(shape);
+  for(int i=0;i<extra;++i){
    const double p=phase+(i+1)*.61803398875;
    phases[i]=p-std::floor(p);
   }
@@ -225,11 +251,21 @@ struct SawStack {
     views[i]=bank.fixedSaw(steps[i]);
    }
   }
+  const double middle=sum;
   for(int i=0;i<extra;++i){
    sum+=views[i].sample(phases[i]);
    phases[i]+=steps[i];if(phases[i]>=1)phases[i]-=1;
   }
-  return sum/(extra+1);
+  if(remaining>0){
+   balance+=balanceStep;
+   if(--remaining==0)balance=targetBalance;
+  }
+  const double equal=sum/(extra+1);
+  if(balance==0)return equal;
+  if(balance==1)return middle;
+  // Crossfade toward the centre or the mean of all side saws.
+  const double end=balance>0?middle:(sum-middle)/extra;
+  return equal+std::abs(balance)*(end-equal);
  }
 };
 struct Voice {
@@ -251,6 +287,7 @@ struct Voice {
 };
 class Synth {
  int sawBanks=0;
+ std::array<SawShape,2> sawShapes{};
  MotionLane motionLane;
  int intervalGlideMs=20;
  double intervalStep=1;
@@ -473,8 +510,8 @@ case Param::Lfo4Unipolar:target.lfoUnipolar[3]=e.value>=.5?1.:0.;break;
   chosen->filterEnv.noteOn(target.filterEnvelopeShape);chosen->ampEnv.noteOn(target.ampEnvelope);chosen->env3.noteOn(target.env3Shape);chosen->env4.noteOn(target.env4Shape);
   chosen->keyDown=true;if(replacing){chosen->transitionLeft=int(sr*.005);chosen->transitionValue=oldOutput;}
   if(!target.retrigger){chosen->phase1=phase1;chosen->phase2=phase2;}
-  chosen->saw1.start(sawBanks%3,chosen->phase1);
-  chosen->saw2.start(sawBanks/3,chosen->phase2);
+  chosen->saw1.start(sawBanks%3,chosen->phase1,sawShapes[0]);
+  chosen->saw2.start(sawBanks/3,chosen->phase2,sawShapes[1]);
  }
  double voiceTick(Voice& v){
   const double phase=target.lfoRetrigger?v.lfoPhase:freeLfoPhase;
@@ -641,6 +678,14 @@ public:
  void reset(){needsStartup=true;intervalGlideMs=20;setMpePitch(false);voices={};clock=0;freeLfoPhase=freeLfo2Phase=freeLfo3Phase=freeLfo4Phase=0;target=current=Parameters{};voiceDriveGain=1;voiceDriveMix=0;filterWeights={};memory.prepare(sr);wideRunning=false;sustain.fill(false);pressure={};pressureTarget={};motionLane={};motionPhase=motionIncrement=motionValue=0;motionWaiting=false;}
  // Called after block parameter dispatch. A custom glide starts from the
  // sounding pitch, never from a stale patch interval on an idle instrument.
+ void setSawShape(int osc,SawShape shape){
+  if(osc<0||osc>1)return;
+  auto& old=sawShapes[osc];
+  const bool retune=old.width!=shape.width||old.curve!=shape.curve;
+  if(!retune&&old.balance==shape.balance)return;
+  old=shape;
+  for(auto& v:voices)if(v.active)(osc?v.saw2:v.saw1).reshape(shape,sr,retune);
+ }
  void setSawBanks(int word){if(word>=0&&word<9)sawBanks=word;}
  void setIntervalGlide(int ms){
   ms=std::clamp(ms,0,2000);

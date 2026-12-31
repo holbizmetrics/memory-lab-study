@@ -2,6 +2,15 @@
 #include "Editor.hpp"
 
 namespace {
+struct BankControl {const char* id;const char* name;float low,high,step,initial;};
+constexpr BankControl bankControls[]{
+ {"bank1Detune","Saw 1 width (cents)",0,48,.1f,18},
+ {"bank1Balance","Saw 1 centre balance",-100,100,1,0},
+ {"bank1Spacing","Saw 1 spacing",-100,100,1,0},
+ {"bank2Detune","Saw 2 width (cents)",0,48,.1f,18},
+ {"bank2Balance","Saw 2 centre balance",-100,100,1,0},
+ {"bank2Spacing","Saw 2 spacing",-100,100,1,0}
+};
 struct Osc1PwmSpec {
  const char* id;
  const char* source;
@@ -239,11 +248,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout MemoryLabProcessor::layout()
   result.add(std::make_unique<juce::AudioParameterBool>(
    juce::ParameterID{partId(part,"extendedLowPass"),1},
    "Part "+juce::String(part+1)+" extended LP bandwidth",false));
+ // Keep the previous 530 automation slots in place.
+ for(int part=0;part<4;++part)for(const auto& ctl:bankControls)
+  result.add(std::make_unique<juce::AudioParameterFloat>(
+   juce::ParameterID{partId(part,ctl.id),1},"Part "+juce::String(part+1)+" "+ctl.name,
+   juce::NormalisableRange<float>{ctl.low,ctl.high,ctl.step},ctl.initial));
  return result;
 }
 MemoryLabProcessor::MemoryLabProcessor():AudioProcessor(BusesProperties().withOutput("Output",juce::AudioChannelSet::stereo(),true)),state(*this,nullptr,"MemoryLabState",layout()){
  mpePitchValue=state.getRawParameterValue("mpePitch");
  for(int part=0;part<4;++part){
+  for(int i=0;i<6;++i)bankValues[part][i]=state.getRawParameterValue(partId(part,bankControls[i].id));
   extendedLowPassValues[part]=state.getRawParameterValue(partId(part,"extendedLowPass"));
   env3Lfo1Values[part]=state.getRawParameterValue(partId(part,"env3Lfo1Depth"));
   mpeTimbreValues[part]=state.getRawParameterValue(partId(part,"mpeTimbreDepth"));
@@ -638,6 +653,10 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
   }
  }
  for(int part=0;part<4;++part){
+  for(int osc=0;osc<2;++osc){
+   const auto& b=bankValues[part];
+   synth.setSawShape(part,osc,{b[osc*3]->load(),b[osc*3+1]->load()*.01,b[osc*3+2]->load()*.01});
+  }
   const auto extended=extendedLowPassValues[part]->load();
   if(extended!=previousExtendedLowPass[part]){
    synth.parameter(part,memorylab::Param::ExtendedLowPass,extended);
@@ -720,7 +739,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  events.clear();
 }
 void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
- auto copy=state.copyState();copy.setProperty("version",36,nullptr);
+ auto copy=state.copyState();copy.setProperty("version",37,nullptr);
  copy.setProperty("patchTitle",patchTitle(),nullptr);
  if(auto xml=copy.createXml()){
   writePartArps(*xml);writeSawBanks(*xml);writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);

@@ -162,7 +162,7 @@ inline void independentArpChecks(){
   xml->setAttribute("partArp2",bad);
   check(patch::apply(*p,xml->toString()).failed()&&patch::encode(*p)==saved,"invalid arp word");
  }
- xml->setAttribute("schemaVersion",32);
+ xml->setAttribute("schemaVersion",32);stripSawShape(*xml);
  check(patch::apply(*p,xml->toString()).wasOk(),"legacy patch");
  for(auto& word:p->partArps)check(word==A{}.encode(),"old patch kept local arp");
  fourPartArpExample(*p);

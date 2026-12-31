@@ -11,7 +11,7 @@ void transferChecks(){
   auto id=dynamic_cast<juce::RangedAudioParameter*>(control)->paramID;
   if(id.startsWith("part4__"))ids.add(id.substring(7));
  }
- check(ids.size()==129,"part control inventory changed");
+ check(ids.size()==135,"part control inventory changed");
  auto param=[&](int part,const juce::String& id){
   return p->state.getParameter(MemoryLabProcessor::partId(part,id));
  };
@@ -97,7 +97,7 @@ void partWrapperChecks(){
  transferChecks();
  using namespace memorylab;
  auto p=std::make_unique<MemoryLabProcessor>();
- check(p->getParameters().size()==530,"part parameter count");
+ check(p->getParameters().size()==554,"part parameter count");
  check(p->state.getRawParameterValue("partMode")->load()==0,"default not single");
  set(*p,"cutoff",300);set(*p,"part2__cutoff",4800);set(*p,"part2__osc2Interval",12);set(*p,"partMode",2);set(*p,"splitNote",60);set(*p,"part2Channel",2);
  const auto encoded=patch::encode(*p);auto old=juce::parseXML(encoded);old->setAttribute("schemaVersion",14);stripParts(*old);
@@ -138,7 +138,7 @@ void partWrapperChecks(){
  check(restored->disabledParts.load()==10&&restored->mutedParts.load()==0&&restored->soloedParts.load()==0,"play did not survive host recall independently of audition");
  auto badPlayback=juce::parseXML(savedPlayback);badPlayback->setAttribute("disabledParts",16);
  check(patch::apply(*restored,badPlayback->toString()).failed()&&patch::encode(*restored)==savedPlayback,"invalid playback mask changed the patch");
- auto oldPlayback=juce::parseXML(selection);oldPlayback->setAttribute("schemaVersion",28);
+ auto oldPlayback=juce::parseXML(selection);oldPlayback->setAttribute("schemaVersion",28);stripSawShape(*oldPlayback);
  check(patch::apply(*restored,oldPlayback->toString()).wasOk()&&restored->disabledParts.load()==0,"legacy patch left parts disabled");
  click("initPatch");check(p->editingPart.load()==0&&p->state.getRawParameterValue("partMode")->load()==0,"INIT did not reset parts/selection");
  auto factory=std::make_unique<MemoryLabProcessor>();check(patch::encode(*p)==patch::encode(*factory),"INIT not complete");
@@ -204,6 +204,6 @@ void partWrapperChecks(){
   m.addEvent(juce::MidiMessage::allSoundOff(2),0);play->processBlock(a,m);check(play->voiceCount.load()==0,"part panic did not clear");
   set(*play,"partMode",0);play->releaseResources();play->prepareToPlay(sr,257);m.addEvent(juce::MidiMessage::noteOn(1,48,(juce::uint8)100),0);play->processBlock(a,m);check(play->voiceCount.load()==1,"prepare retained old allocation");
  }
- std::cout<<"PASS part wrapper: 530 controls, old/new patch and host migration, selected-part preset/dice/undo/copy/edit isolation, passive navigation, complete INIT, four-rate layers/splits/channel panic/prepare; peak="<<peak<<"\n";
+ std::cout<<"PASS part wrapper: 554 controls, old/new patch and host migration, selected-part preset/dice/undo/copy/edit isolation, passive navigation, complete INIT, four-rate layers/splits/channel panic/prepare; peak="<<peak<<"\n";
 }
 

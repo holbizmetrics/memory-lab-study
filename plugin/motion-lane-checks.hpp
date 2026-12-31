@@ -106,7 +106,7 @@ void motionLaneChecks(){
  auto broken=juce::parseXML(encoded);
  broken->setAttribute("motionLane2","ffffffffffffffff");
  check(patch::apply(*reference,broken->toString()).failed()&&patch::encode(*reference)==encoded,"invalid motion patch changed state");
- auto legacy=juce::parseXML(cleanPatch);legacy->setAttribute("schemaVersion",27);
+ auto legacy=juce::parseXML(cleanPatch);legacy->setAttribute("schemaVersion",27);stripSawShape(*legacy);
  check(patch::apply(*reference,legacy->toString()).wasOk()&&reference->motionLanes[1].load()==0,"legacy patch kept a lane");
 
  auto editor=std::unique_ptr<juce::AudioProcessorEditor>(active->createEditor());

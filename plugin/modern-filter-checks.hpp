@@ -47,7 +47,7 @@ void modernFilterChecks(){
  check(p->state.getRawParameterValue("modernEnabled")->load()==0&&p->state.getRawParameterValue("modernProfile")->load()==.5f&&p->state.getRawParameterValue("modernBandwidth")->load()==1,"old patch modern defaults");
  check(patch::apply(*p,saved).wasOk(),"modern patch recall");
  check(p->state.getRawParameterValue("extendedLowPass")->load()==1,"extended bandwidth patch recall");
- auto previous=juce::parseXML(saved);previous->setAttribute("schemaVersion",26);
+ auto previous=juce::parseXML(saved);previous->setAttribute("schemaVersion",26);stripSawShape(*previous);
  for(int i=previous->getNumChildElements()-1;i>=0;--i)
   if(previous->getChildElement(i)->getStringAttribute("id").endsWith("extendedLowPass"))previous->removeChildElement(previous->getChildElement(i),true);
  check(patch::apply(*p,previous->toString()).wasOk()&&p->state.getRawParameterValue("extendedLowPass")->load()==0,"0.28 patch defaults to Legacy");

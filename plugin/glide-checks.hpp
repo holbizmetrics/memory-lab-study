@@ -76,7 +76,7 @@ void glideChecks(){
  xml->setAttribute("osc2GlideMs2","250ms");
  check(patch::apply(*p,xml->toString()).failed(),"invalid glide accepted");
  verify();
- xml->setAttribute("schemaVersion",29);
+ xml->setAttribute("schemaVersion",29);stripSawShape(*xml);
  check(patch::apply(*p,xml->toString()).wasOk(),"legacy glide patch");
  for(auto& ms:p->intervalGlideMs)check(ms==20,"legacy glide default");
  std::cout<<"OSC 2 glide timing, editor, part copy, patch and host checks passed."<<std::endl;

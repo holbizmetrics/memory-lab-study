@@ -5,7 +5,11 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=34;
+inline constexpr int schemaVersion=35;
+inline bool isSawShape(const juce::String& id){
+ const auto base=id.fromLastOccurrenceOf("__",false,false);
+ return base.startsWith("bank1")||base.startsWith("bank2");
+}
 // Explicit user action on the message thread; never reset on editor creation.
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
@@ -94,7 +98,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  std::vector<std::pair<juce::RangedAudioParameter*,float>> values;
  for(auto* entry:root->getChildIterator()){
   const auto id=entry->getStringAttribute("id");auto* p=processor.state.getParameter(id);
-  if(!entry->hasTagName("PARAM")||!p||(oldExtended&&id.endsWith("extendedLowPass"))||(oldLfoFade&&id.endsWith("env3Lfo1Depth"))||(oldMpeTimbre&&id.endsWith("mpeTimbreDepth"))||(oldMpePressure&&id.endsWith("mpePressureDepth"))||(oldMpe&&id=="mpePitch")||(oldUnison&&(id.endsWith("unisonSize")||id.endsWith("unisonDetune")))||(oldStereo&&id.endsWith("stereoSpread"))||(oldVoicePath&&id.endsWith("postFilterAmp"))||(oldOsc1Pwm&&id.contains("osc1Pwm"))||(oldFilterMod&&id.contains("filterMod"))||(oldEnvelopeOptions&&(id.endsWith("Curve")||id.endsWith("TimeScale")))||(oldPolarity&&id.endsWith("Unipolar"))||(oldParts&&(id.startsWith("part")||id=="splitNote"))||(oldModern&&(id=="modernEnabled"||id=="modernProfile"||id=="modernBandwidth"))||(oldVcos&&(id=="osc1PulseLevel"||id=="osc2SawLevel"||id=="osc1Width"))||(oldRoutes&&(id=="lfoAmp"||id=="lfo2Amp"||id=="lfo3Amp"||id=="lfo4Amp"||id=="ampPitch"||id=="fltPitch"||id=="env3Pwm"||id=="env4Pwm"))||(oldEnvelopes&&(id.startsWith("env3")||id.startsWith("env4")))||(oldMore&&(id.startsWith("lfo3")||id.startsWith("lfo4")))||(oldSecond&&id.startsWith("lfo2"))||(legacy&&id=="voiceDrive")||(oldOscillators&&(id=="sawLevel"||id=="pulseLevel"||id=="osc2Interval"))||(oldNoise&&id=="noiseLevel")||(oldExpression&&(id=="keyTrack"||id=="ampVelocity"||id=="filterVelocity"))||(oldClock&&(id=="lfoSync"||id=="lfoDivision"||id=="lfoRetrigger"||id=="lfoBpm"))||(oldShape&&id=="lfoShape")||(oldFamily&&id=="filterFamily")||!seen.insert(id).second)
+  if(!entry->hasTagName("PARAM")||!p||(version<35&&isSawShape(id))||(oldExtended&&id.endsWith("extendedLowPass"))||(oldLfoFade&&id.endsWith("env3Lfo1Depth"))||(oldMpeTimbre&&id.endsWith("mpeTimbreDepth"))||(oldMpePressure&&id.endsWith("mpePressureDepth"))||(oldMpe&&id=="mpePitch")||(oldUnison&&(id.endsWith("unisonSize")||id.endsWith("unisonDetune")))||(oldStereo&&id.endsWith("stereoSpread"))||(oldVoicePath&&id.endsWith("postFilterAmp"))||(oldOsc1Pwm&&id.contains("osc1Pwm"))||(oldFilterMod&&id.contains("filterMod"))||(oldEnvelopeOptions&&(id.endsWith("Curve")||id.endsWith("TimeScale")))||(oldPolarity&&id.endsWith("Unipolar"))||(oldParts&&(id.startsWith("part")||id=="splitNote"))||(oldModern&&(id=="modernEnabled"||id=="modernProfile"||id=="modernBandwidth"))||(oldVcos&&(id=="osc1PulseLevel"||id=="osc2SawLevel"||id=="osc1Width"))||(oldRoutes&&(id=="lfoAmp"||id=="lfo2Amp"||id=="lfo3Amp"||id=="lfo4Amp"||id=="ampPitch"||id=="fltPitch"||id=="env3Pwm"||id=="env4Pwm"))||(oldEnvelopes&&(id.startsWith("env3")||id.startsWith("env4")))||(oldMore&&(id.startsWith("lfo3")||id.startsWith("lfo4")))||(oldSecond&&id.startsWith("lfo2"))||(legacy&&id=="voiceDrive")||(oldOscillators&&(id=="sawLevel"||id=="pulseLevel"||id=="osc2Interval"))||(oldNoise&&id=="noiseLevel")||(oldExpression&&(id=="keyTrack"||id=="ampVelocity"||id=="filterVelocity"))||(oldClock&&(id=="lfoSync"||id=="lfoDivision"||id=="lfoRetrigger"||id=="lfoBpm"))||(oldShape&&id=="lfoShape")||(oldFamily&&id=="filterFamily")||!seen.insert(id).second)
    return juce::Result::fail("The patch contains an unknown or repeated control.");
   const auto raw=entry->getStringAttribute("value").trim();const auto* start=raw.toRawUTF8();char* end=nullptr;
   const double value=std::strtod(start,&end);
@@ -106,6 +110,11 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
   if(end==start||*end!='\0'||!std::isfinite(value)||value<minimum-rounding(minimum)||value>maximum+rounding(maximum))
    return juce::Result::fail("The patch contains an invalid value for "+id+".");
   values.emplace_back(p,p->convertTo0to1(float(juce::jlimit(minimum,maximum,value))));
+ }
+ if(version<35)for(auto* control:processor.getParameters()){
+  auto* p=dynamic_cast<juce::RangedAudioParameter*>(control);
+  if(p&&isSawShape(p->paramID)&&(!oldParts||!p->paramID.startsWith("part")))
+   values.emplace_back(p,p->getDefaultValue());
  }
  if(oldExtended)for(int part=0;part<4;++part)if(!oldParts||part==0)
   values.emplace_back(processor.state.getParameter(MemoryLabProcessor::partId(part,"extendedLowPass")),0.f);
