@@ -1,6 +1,10 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.45 alpha.1](releases/v0.45.0-alpha.1.md).
+The current instrument is [0.46 alpha.1](releases/v0.46.0-alpha.1.md).
+
+**LOAD** a patch or drop one onto the instrument. Use the arrows beside its
+name to [browse the folder](plugin/PATCH-NAVIGATION.md) from any page.
+Click **UNDO** above the name to recover the previous sound and unsaved edits.
 
 Open **PARTS → SEQUENCE** and enable a [motion lane](plugin/MOTION-SEQUENCE.md).
 Choose **Sine** for a continuous sweep or try **Sawtooth Down** with **Smooth**.

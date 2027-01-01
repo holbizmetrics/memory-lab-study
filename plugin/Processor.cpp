@@ -806,5 +806,6 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  for(int p=0;p<4;++p)intervalGlideMs[p]=times[p];
  disabledParts=disabled;
  setPatchTitle(title.isEmpty()?"Untitled":title);
+ ++navigationGeneration;
 }}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new MemoryLabProcessor();}

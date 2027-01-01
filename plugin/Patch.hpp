@@ -165,6 +165,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
 }
 
 inline void rememberFile(MemoryLabProcessor& processor,const juce::File& file){
+ processor.navigation={file,{},{},{},processor.navigationGeneration.load(),{},0};
  const auto title=file.getFileNameWithoutExtension();
  processor.setPatchTitle(title);
  auto& h=processor.randomizerSession.history;
@@ -179,10 +180,13 @@ inline juce::Result save(MemoryLabProcessor& processor,const juce::File& file){
  rememberFile(processor,file);
  return juce::Result::ok();
 }
-inline juce::Result load(MemoryLabProcessor& processor,const juce::File& file){
+inline juce::Result applyFile(MemoryLabProcessor& processor,const juce::File& file){
  if(!file.existsAsFile()||file.getSize()<=0||file.getSize()>1024*1024)
   return juce::Result::fail("Choose a Memory Lab patch file smaller than 1 MB.");
- auto result=apply(processor,file.loadFileAsString());
+ return apply(processor,file.loadFileAsString());
+}
+inline juce::Result load(MemoryLabProcessor& processor,const juce::File& file){
+ auto result=applyFile(processor,file);
  if(result.wasOk())rememberFile(processor,file);
  return result;
 }

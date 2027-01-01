@@ -16,6 +16,7 @@ void stripSawShape(juce::XmlElement& root){
  }
 }
 #include "patch-checks.hpp"
+#include "navigation-checks.hpp"
 #include "voice-drive-checks.hpp"
 #include "oscillator-checks.hpp"
 #include "noise-checks.hpp"
@@ -273,6 +274,8 @@ int main(int argc,char**argv){
  if(argc==2&&std::string(argv[1])=="--uia-lifecycle-test"){uiaLifecycleChecks();return 0;}
 #endif
  if(argc==2&&std::string(argv[1])=="--automation-test"){automationChecks();return 0;}
+ if(argc==3&&std::string(argv[1])=="--navigation-folder"){checkNavigationFolder(juce::File(juce::String::fromUTF8(argv[2])));return 0;}
+ if(argc==2&&std::string(argv[1])=="--navigation-test"){juce::ScopedJuceInitialiser_GUI gui;patchNavigationChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--drop-test"){juce::ScopedJuceInitialiser_GUI gui;patchDropChecks();return 0;}
  if(argc==2&&std::string(argv[1])=="--patch-test"){patchChecks();return 0;}
  if(argc==3&&std::string(argv[1])=="--check-patch-file"){
@@ -364,7 +367,12 @@ int main(int argc,char**argv){
    const auto before=memorylab::patch::encode(*processor);
    auto* b=dynamic_cast<juce::Button*>(find(*editor,"sawPage"));
    check(b&&b->isVisible(),"saw page");
-   b->onClick();processor->setSawBanks(0,7);
+   b->onClick();processor->setSawBanks(0,0);
+   const auto title=processor->patchTitle();
+   processor->setPatchTitle("082 - 01 Slipstream - Focus");
+   snapshot("single-saws.png");
+   processor->setPatchTitle(title);
+   processor->setSawBanks(0,7);
    set(*processor,"osc2SawLevel",.35f);set(*processor,"sawLevel",.45f);
    set(*processor,"bank1Spacing",55);set(*processor,"bank2Detune",34);
    set(*processor,"bank2Spacing",-45);set(*processor,"bank2Balance",-60);
@@ -422,10 +430,15 @@ int main(int argc,char**argv){
     check(b&&bool(b->onClick),"link preview button");
     b->setToggleState(true,juce::dontSendNotification);b->onClick();
    }
+   processor->navigation.current=folder.getChildFile("Crosswind.mlpatch");
+   processor->navigation.before=before;
+   processor->navigation.title=name;
+   processor->navigation.previous=folder.getChildFile("Joyful Riffing Patch.mlpatch");
    snapshot("linked-knobs.png");
    editor->setSize(832,592);snapshot("linked-knobs-compact.png");editor->setSize(1040,740);
    mode->setSelectedId(MemoryLabProcessor::LinkSession::Off,juce::sendNotificationSync);
    check(memorylab::patch::apply(*processor,before).wasOk(),"restore link preview");
+   processor->navigation={};
    processor->setPatchTitle(name);
   }
   {

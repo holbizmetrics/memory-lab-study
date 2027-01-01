@@ -16,7 +16,9 @@ Each oscillator has the same three shape controls.
 The display shows the pitch of each saw and relative gain within its bank.
 The centre line is white. Lines can coincide at narrow widths. Even spacing,
 18 cents per side and equal weights reproduce the earlier bank settings.
-A single saw ignores all three controls. A change of count takes effect on
+At x1 the three shaping controls dim. The level and count still work.
+Choose x7 or x9 to enable Width, Centre and Spacing for that bank.
+A change of count takes effect on
 new notes. Shape changes affect held banks, and centre changes ramp over
 5 ms. Adjusting the width or spacing preserves current oscillator phases.
 

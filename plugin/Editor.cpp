@@ -1,6 +1,7 @@
 #include "Editor.hpp"
 #include "Patch.hpp"
 #include "PatchLocation.hpp"
+#include "PatchNavigation.hpp"
 #include <string>
 #include <complex>
 
@@ -310,6 +311,50 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
  std::unique_ptr<juce::FileChooser> patchChooser;
  memorylab::PatchLocation patchLocation;
  juce::File patchFile{patchLocation.initialFile()};
+ struct PatchArrow final : juce::TextButton {
+  const bool forward;
+  explicit PatchArrow(bool next):forward(next){
+   setComponentID(next?"nextPatch":"previousPatch");
+   setName(next?"Next patch":"Previous patch");
+   setTooltip(getName()+" in this folder. Load or drop a .mlpatch first.");
+  }
+  void paintButton(juce::Graphics& g,bool over,bool down)override{
+   const auto box=getLocalBounds().toFloat().reduced(.5f);
+   const auto c=isEnabled()?(over?mint:white):muted.withAlpha(.48f);
+   g.setColour(down?mint:panel);
+   g.fillRoundedRectangle(box,5);
+   g.setColour(down?ink:c);
+   g.drawRoundedRectangle(box,5,1);
+   const float x=box.getCentreX(),y=box.getCentreY(),dx=forward?2.5f:-2.5f;
+   g.drawLine(x-dx,y-5,x+dx,y,2);
+   g.drawLine(x+dx,y,x-dx,y+5,2);
+  }
+ } previousPatch{false},nextPatch{true};
+ juce::TextButton undoPatch{"UNDO"};
+ juce::Label patchName;
+ void refreshNavigation(){
+  const bool ready=!patchChooser&&memorylab::patch::canBrowse(processor);
+  previousPatch.setEnabled(ready);
+  nextPatch.setEnabled(ready);
+  undoPatch.setEnabled(ready&&processor.navigation.before.isNotEmpty());
+  const auto title=processor.patchTitle();
+  if(title!=patchName.getText()){
+   patchName.setText(title,juce::dontSendNotification);
+   patchName.setTooltip(title);
+  }
+ }
+ void stepPatch(int direction){
+  if(patchChooser)return;
+  linkStrip.finish();
+  const auto result=memorylab::patch::navigate(processor,direction);
+  dropFailed=result.failed();
+  dropMessage=result.getErrorMessage();
+  dropUntil=dropFailed?juce::Time::getMillisecondCounterHiRes()+6500.:0.;
+  refreshNavigation();
+  refreshSawBanks();
+  refreshProfileState();
+  repaint();
+ }
  bool patchHover=false,dropFailed=false;
  juce::String dropMessage;
  double dropUntil=0;
@@ -327,8 +372,9 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
   // Audition without redirecting the user's next SAVE into the drop folder.
   const juce::File file(files[0]);
   const auto result=memorylab::patch::load(processor,file);
+  refreshNavigation();
   dropFailed=result.failed();
-  dropMessage=dropFailed?result.getErrorMessage():"Loaded "+file.getFileName();
+  dropMessage=dropFailed?file.getFileName()+" - "+result.getErrorMessage():"Loaded "+file.getFileName();
   dropUntil=juce::Time::getMillisecondCounterHiRes()+(dropFailed?6500.:3500.);
   repaint();
  }
@@ -356,6 +402,7 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
     else juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,"Memory Lab patch",result.getErrorMessage());
    }
    safe->patchChooser.reset();
+   safe->refreshNavigation();
   });
  }
  juce::TextButton filterFamiliesPage{"FAMILIES"},modernFilterPage{"MODERN"},filterModRoutesPage{"MOD ROUTES"};
@@ -423,12 +470,14 @@ class MemoryLabEditor::Surface final:public juce::Component,public juce::FileDra
   const bool extended=value("extendedLowPass")>=.5f;
   extendedLowPass.setEnabled(modern);
   for(int i=0;i<8;++i){auto&k=knobs[std::size_t(i)];const auto&c=controls()[std::size_t(i)];
-   const std::string id(c.id);const bool inactive=((id=="filterModEnvProfile"||id=="filterModLfoProfile")&&value("modernEnabled")<.5f&&std::round(value("filterFamily"))!=0)||(id=="lfo2Rate"&&value("lfo2Sync")>=.5f)||(id=="lfo2Division"&&value("lfo2Sync")<.5f)||(id=="lfo3Rate"&&value("lfo3Sync")>=.5f)||(id=="lfo3Division"&&value("lfo3Sync")<.5f)||(id=="lfo4Rate"&&value("lfo4Sync")>=.5f)||(id=="lfo4Division"&&value("lfo4Sync")<.5f)||(id=="profile"&&(std::round(value("filterFamily"))!=0||value("modernEnabled")>=.5f))||(id=="filterFamily"&&value("modernEnabled")>=.5f)||((id=="modernProfile"||id=="modernBandwidth")&&value("modernEnabled")<.5f)||(id=="modernBandwidth"&&!extended&&value("modernProfile")>=.5f)||(id=="lfoRate"&&value("lfoSync")>=.5f)||(id=="lfoDivision"&&value("lfoSync")<.5f);
+   const int banks=processor.sawBanks[processor.editingPart.load()].load();
+   const bool singleSaw=pageIndex==28&&i%4!=0&&(i<4?banks%3:banks/3)==0;
+   const std::string id(c.id);const bool inactive=singleSaw||((id=="filterModEnvProfile"||id=="filterModLfoProfile")&&value("modernEnabled")<.5f&&std::round(value("filterFamily"))!=0)||(id=="lfo2Rate"&&value("lfo2Sync")>=.5f)||(id=="lfo2Division"&&value("lfo2Sync")<.5f)||(id=="lfo3Rate"&&value("lfo3Sync")>=.5f)||(id=="lfo3Division"&&value("lfo3Sync")<.5f)||(id=="lfo4Rate"&&value("lfo4Sync")>=.5f)||(id=="lfo4Division"&&value("lfo4Sync")<.5f)||(id=="profile"&&(std::round(value("filterFamily"))!=0||value("modernEnabled")>=.5f))||(id=="filterFamily"&&value("modernEnabled")>=.5f)||((id=="modernProfile"||id=="modernBandwidth")&&value("modernEnabled")<.5f)||(id=="modernBandwidth"&&!extended&&value("modernProfile")>=.5f)||(id=="lfoRate"&&value("lfoSync")>=.5f)||(id=="lfoDivision"&&value("lfoSync")<.5f);
    k.slider.setEnabled(!inactive);k.slider.setAlpha(inactive?.35f:1.f);k.label.setAlpha(inactive?.45f:1.f);
-   k.slider.setTooltip(inactive?((id=="filterModEnvProfile"||id=="filterModLfoProfile")?"Profile routes need CLASSIC family or MODERN enabled. Resonance routes work in all families.":id=="modernBandwidth"?"Enable MODERN. Select a profile below LP2 or turn on EXTENDED LP BW.":id=="modernProfile"?"Enable MODERN to edit its profile.":id=="filterFamily"?"Turn MODERN OFF to use FAMILIES.":id=="profile"?"Turn MODERN OFF and select CLASSIC to edit profile.":(id=="lfoRate"||id=="lfo2Rate"||id=="lfo3Rate"||id=="lfo4Rate")?"TEMPO SYNC uses DIVISION instead of FREE RATE.":"Enable TEMPO SYNC to use DIVISION."):c.help);
+   k.slider.setTooltip(singleSaw?"Choose x7 or x9 below. Play a new note to hear the stack.":inactive?((id=="filterModEnvProfile"||id=="filterModLfoProfile")?"Profile routes need CLASSIC family or MODERN enabled. Resonance routes work in all families.":id=="modernBandwidth"?"Enable MODERN. Select a profile below LP2 or turn on EXTENDED LP BW.":id=="modernProfile"?"Enable MODERN to edit its profile.":id=="filterFamily"?"Turn MODERN OFF to use FAMILIES.":id=="profile"?"Turn MODERN OFF and select CLASSIC to edit profile.":(id=="lfoRate"||id=="lfo2Rate"||id=="lfo3Rate"||id=="lfo4Rate")?"TEMPO SYNC uses DIVISION instead of FREE RATE.":"Enable TEMPO SYNC to use DIVISION."):c.help);
   }
  }
- void timerCallback()override{refreshSawBanks();refreshGlide();meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();if(motionLanePanel.isVisible())motionLanePanel.refresh();if(partArpPanel.isVisible())partArpPanel.refresh();repaint();}
+ void timerCallback()override{refreshNavigation();refreshSawBanks();refreshGlide();meter=juce::jmax(meter*.8f,processor.outputPeak.load());refreshProfileState();if(dicePanel.isVisible())dicePanel.refresh();if(presetPanel.isVisible())presetPanel.refresh();if(partPanel.isVisible())partPanel.refresh();if(motionLanePanel.isVisible())motionLanePanel.refresh();if(partArpPanel.isVisible())partArpPanel.refresh();repaint();}
  void filterGraph(juce::Graphics&g,juce::Rectangle<float> area){
   const double q=value("resonance"),p=value("profile");juce::Path curve;
   g.setColour(juce::Colour(0xff263b38));for(int i=0;i<=4;++i){float x=area.getX()+area.getWidth()*i/4;g.drawVerticalLine(int(x),area.getY(),area.getBottom());}for(int i=0;i<=3;++i){float y=area.getY()+area.getHeight()*i/3;g.drawHorizontalLine(int(y),area.getX(),area.getRight());}
@@ -554,6 +603,7 @@ public:
     const int step=i?3:1;
     processor.setSawBanks(p,word+((word/step)%3==2?-2:1)*step);
     refreshSawBanks();
+    refreshProfileState();
    };
   }
   addChildComponent(glide);
@@ -591,6 +641,19 @@ public:
   motionLanePage.setComponentID("motionLanePage");motionLanePage.onClick=[this]{page(26);};
   motionLanePanel.onSelect=partPanel.onSelect;
   addAndMakeVisible(presetPanel);addAndMakeVisible(presetPage);presetPage.setComponentID("presetPage");presetPage.setTooltip("Browse original starting sounds; explicit load and one-step undo.");presetPage.onClick=[this]{page(11);};addAndMakeVisible(dicePanel);addAndMakeVisible(dicePage);dicePage.setComponentID("dicePage");dicePage.setTooltip("Roll sounds and browse the last 32 rolls.");dicePage.onClick=[this]{page(9);};
+  addAndMakeVisible(previousPatch);addAndMakeVisible(nextPatch);addAndMakeVisible(undoPatch);
+  previousPatch.onClick=[this]{stepPatch(-1);};
+  nextPatch.onClick=[this]{stepPatch(1);};
+  undoPatch.setComponentID("undoPatch");
+  undoPatch.setName("Undo patch switch");
+  undoPatch.setTooltip("Restore the patch and edits from before the last arrow click. Replaces current edits.");
+  undoPatch.onClick=[this]{stepPatch(0);};
+  addAndMakeVisible(patchName);patchName.setComponentID("patchName");
+  patchName.setFont(juce::Font(juce::FontOptions(15.f)));
+  patchName.setMinimumHorizontalScale(.85f);
+  patchName.setColour(juce::Label::textColourId,mint);
+  patchName.setBorderSize(juce::BorderSize<int>(0));
+  refreshNavigation();
   addAndMakeVisible(savePatch);addAndMakeVisible(loadPatch);savePatch.setComponentID("savePatch");loadPatch.setComponentID("loadPatch");
   addAndMakeVisible(initPatch);initPatch.setComponentID("initPatch");initPatch.setTooltip("Restore factory sound controls and output, with Shared Drive at zero. Replaces current edits; save first to keep them. Play new notes afterwards. Does not change the patch folder.");initPatch.onClick=[this]{memorylab::patch::initialise(processor);processor.editingPart=0;if(partPanel.onSelect)partPanel.onSelect();};
   savePatch.setTooltip("Save all sound and arpeggiator controls as a patch.");loadPatch.setTooltip("Load or drop one .mlpatch anywhere here to replace all parts. Stop playback first. Automation can override controls.");
@@ -633,6 +696,10 @@ public:
  }
  ~Surface()override{stopTimer();linkStrip.finish();for(auto&k:knobs)k.attachment.reset();outputAttachment.reset();phaseAttachment.reset();extendedLowPassAttachment.reset();setLookAndFeel(nullptr);}
  void resized()override{
+  previousPatch.setBounds(30,48,27,26);
+  nextPatch.setBounds(61,48,27,26);
+  patchName.setBounds(96,48,234,26);
+  undoPatch.setBounds(269,13,59,26);
   savePatch.setBounds(912,10,47,32);loadPatch.setBounds(965,10,47,32);
   initPatch.setBounds(864,10,42,32);dicePage.setBounds(912,526,100,30);presetPage.setBounds(912,562,100,26);presetPanel.setBounds(28,82,866,426);dicePanel.setBounds(28,82,866,426);partPanel.setBounds(28,82,866,426);partsPage.setBounds(218,526,72,30);
   partArpPanel.setBounds(28,82,866,426);partArpPage.setBounds(300,526,124,30);
@@ -653,14 +720,25 @@ public:
   output.setBounds(926,144,78,325);phase.setBounds(40,526,175,30);keys.setBounds(30,594,980,94);
  }
  void paint(juce::Graphics&g)override{
-  g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
-  g.setColour(mint);g.setFont(juce::Font(juce::FontOptions(15.f)));g.drawText(processor.patchTitle(),31,51,300,21,juce::Justification::centredLeft,true);
+  g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,8,190,36,juce::Justification::centredLeft);
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));
-  g.drawText("0.45a1",234,29,90,20,juce::Justification::centredLeft);
+  g.drawText("0.46a1",213,17,54,20,juce::Justification::centredLeft);
   g.drawText("EDIT PART",340,48,80,27,juce::Justification::centredLeft);
-  g.setColour(processor.links.mode!=MemoryLabProcessor::LinkSession::Off&&linkStrip.isVisible()?amber:mint);
+  const bool linked=processor.links.mode!=MemoryLabProcessor::LinkSession::Off;
+  if(linked){
+   // A steady chain stays visible even on pages without the Link strip.
+   const bool member=(processor.links.mask&(1u<<processor.editingPart.load()))!=0;
+   const auto light=member?amber:muted;
+   g.setColour(light.withAlpha(.09f));g.fillRoundedRectangle(628.f,49.f,32.f,25.f,8.f);
+   g.setColour(light.withAlpha(.14f));g.fillRoundedRectangle(631.f,53.f,26.f,17.f,7.f);
+   g.setColour(light);
+   g.drawRoundedRectangle(634.f,57.f,12.f,9.f,4.f,1.6f);
+   g.drawRoundedRectangle(642.f,57.f,12.f,9.f,4.f,1.6f);
+   g.drawLine(640.f,61.5f,648.f,61.5f,1.6f);
+  }
+  g.setColour(linked&&linkStrip.isVisible()?amber:mint);
   g.setFont(juce::Font(juce::FontOptions(14.f)));
-  g.drawFittedText(partStatus(),630,48,382,27,juce::Justification::centredLeft,1);
+  g.drawFittedText(partStatus(),linked?666:630,48,linked?346:382,27,juce::Justification::centredLeft,1);
   g.setColour(panel);g.fillRoundedRectangle(28,82,866,236,12);g.fillRoundedRectangle(912,82,100,426,12);
   g.setColour(juce::Colour(0xff090f10));g.fillRoundedRectangle(40,94,842,212,7);
   const auto&c=controls()[std::size_t(selected)];g.setColour(isMotion?amber:mint);g.setFont(juce::Font(juce::FontOptions(14.f)));g.drawText(c.name,60,110,285,26,juce::Justification::centredLeft);

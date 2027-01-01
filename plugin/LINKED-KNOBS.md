@@ -24,6 +24,9 @@ Choose **EDIT PART** in the header to switch between parts on the current
 page. The selected tab controls which part you edit. **GROUP** checkboxes
 control which knobs move together. The header says who leads and lists
 the followers. Select a different checked tab to lead from that part.
+A chain beside the part tabs stays visible on every page while a Link
+mode is selected. It lights amber for a checked edit part and dims if
+you select a part outside the group. Check at least two parts to link.
 Unchecked parts edit alone. The numbers beside the checkboxes show
 the focused knob on the checked parts.
 

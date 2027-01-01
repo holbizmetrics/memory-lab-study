@@ -40,6 +40,16 @@ public:
   currentTitle=std::move(title);
  }
  juce::AudioProcessorValueTreeState state;
+ // Navigation belongs to this open instance. Only the message thread
+ // touches paths and snapshots. A host restore invalidates them by generation.
+ struct PatchNavigation {
+  juce::File current,previous;
+  juce::String before,title;
+  unsigned generation=0;
+  juce::File failedFile;
+  int failedDirection=0;
+ } navigation;
+ std::atomic<unsigned> navigationGeneration{0};
  memorylab::RandomizerSession randomizerSession;
  memorylab::PresetSession presetSession;
  // Editor-only. Host state and patch recall carry the resulting knob values.
