@@ -302,14 +302,15 @@ bool MemoryLabProcessor::isBusesLayoutSupported(const BusesLayout& b)const{
 }
 MemoryLabProcessor::PartSound MemoryLabProcessor::readSound(int part)const{
  PartSound sound{{},partArps[part].load(),sawBanks[part].load(),playingModes[part].load(),
-                 intervalGlideMs[part].load(),motionLanes[part].load(),patterns[part].load()};
+                 intervalGlideMs[part].load(),motionLanes[part].load(),motionStyles[part].load(),patterns[part].load()};
  sound.values.reserve(soundControls[part].size());
  for(auto* control:soundControls[part])sound.values.push_back(control->getValue());
  return sound;
 }
 bool MemoryLabProcessor::matchesSound(int part,const PartSound& sound)const{
  if(!(patterns[part].load()==sound.pattern) || partArps[part].load()!=sound.localArp || sawBanks[part].load()!=sound.saws || playingModes[part].load()!=sound.playing
-    || intervalGlideMs[part].load()!=sound.interval || motionLanes[part].load()!=sound.motion)return false;
+    || intervalGlideMs[part].load()!=sound.interval || motionLanes[part].load()!=sound.motion
+    || motionStyles[part].load()!=sound.motionStyle)return false;
  for(size_t i=0;i<sound.values.size();++i)
   if(soundControls[part][i]->getValue()!=sound.values[i])return false;
  return true;
@@ -328,6 +329,7 @@ void MemoryLabProcessor::writeSound(int part,const PartSound& sound){
  playingModes[part]=sound.playing;
  intervalGlideMs[part]=sound.interval;
  motionLanes[part]=sound.motion;
+ motionStyles[part]=sound.motionStyle;
 }
 void MemoryLabProcessor::transferPart(int from,int to,bool swap){
  if(from<0||from>3||to<0||to>3||from==to)return;
@@ -462,7 +464,9 @@ bool MemoryLabProcessor::readGlides(const juce::XmlElement& xml,std::array<int,4
 }
 void MemoryLabProcessor::setMotionLane(int part,const memorylab::MotionLane& lane){
  const auto word=lane.encode();
- if(motionLanes[part].exchange(word)!=word)updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+ const int style=lane.style.encode();
+ const bool changed=motionLanes[part].exchange(word)!=word;
+ if(motionStyles[part].exchange(style)!=style||changed)updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
 }
 void MemoryLabProcessor::togglePartPlayback(int part){
  disabledParts.fetch_xor(1u<<part);
@@ -481,9 +485,20 @@ bool MemoryLabProcessor::readPartPlayback(const juce::XmlElement& xml,unsigned& 
 }
 void MemoryLabProcessor::writeMotionLanes(juce::XmlElement& xml,int skipPart)const{
  for(int part=0;part<4;++part){
+  const int style=motionStyles[part].load();
+  if(style&&part!=skipPart)xml.setAttribute("motionStyle"+juce::String(part+1),style);
   const auto word=motionLanes[part].load();
   if(word&&part!=skipPart)xml.setAttribute("motionLane"+juce::String(part+1),juce::String::toHexString(juce::int64(word)));
  }
+}
+bool MemoryLabProcessor::readMotionStyles(const juce::XmlElement& xml,std::array<int,4>& styles){
+ for(int part=0;part<4;++part){
+  const auto key="motionStyle"+juce::String(part+1);
+  const int value=xml.getIntAttribute(key,0);
+  if(!memorylab::MotionStyle::valid(value)||xml.getStringAttribute(key,"0")!=juce::String(value))return false;
+  styles[part]=value;
+ }
+ return true;
 }
 bool MemoryLabProcessor::readMotionLanes(const juce::XmlElement& xml,std::array<std::uint64_t,4>& lanes){
  lanes.fill(0);
@@ -717,7 +732,7 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
   for(int i=0;i<4;++i){const float tempo=float(hostBpm>0?hostBpm:partValues[part-1][indices[i]]->load());synth.parameter(part,targets[i],tempo);if(editingPart.load()==part){if(i==0)lfoTempo=tempo;else if(i==1)lfo2Tempo=tempo;else if(i==2)lfo3Tempo=tempo;else lfo4Tempo=tempo;}}
  }
  for(int part=0;part<4;++part){
-  const auto lane=memorylab::MotionLane::decode(motionLanes[part].load());
+  const auto lane=motionLane(part);
   const auto fallback=(part==0?values[38]:partValues[part-1][38])->load();
   synth.setSawBanks(part,sawBanks[part].load());
   synth.setPlaying(part,memorylab::Playing::decode(playingModes[part].load()));
@@ -739,13 +754,16 @@ void MemoryLabProcessor::processBlock(juce::AudioBuffer<float>& audio,juce::Midi
  events.clear();
 }
 void MemoryLabProcessor::getStateInformation(juce::MemoryBlock& dest){
- auto copy=state.copyState();copy.setProperty("version",37,nullptr);
+ auto copy=state.copyState();copy.setProperty("version",38,nullptr);
  copy.setProperty("patchTitle",patchTitle(),nullptr);
  if(auto xml=copy.createXml()){
   writePartArps(*xml);writeSawBanks(*xml);writePlaying(*xml);writeGlides(*xml);writeMotionLanes(*xml);writePartPlayback(*xml);copyXmlToBinary(*xml,dest);
  }
 }
 void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=0||size>1024*1024)return;if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType())){
+ std::array<int,4> styles{};
+ if(xml->getIntAttribute("version")>=38&&!readMotionStyles(*xml,styles))return;
+ for(int p=0;p<4;++p)xml->removeAttribute("motionStyle"+juce::String(p+1));
  std::array<std::uint64_t,4> lanes{};
  unsigned disabled=0;
  std::array<int,4> times{};
@@ -784,7 +802,7 @@ void MemoryLabProcessor::setStateInformation(const void*data,int size){if(size<=
  for(int p=0;p<4;++p)partArps[p]=local[p];
  for(int p=0;p<4;++p)sawBanks[p]=banks[p];
  for(int p=0;p<4;++p)playingModes[p]=modes[p];
- for(int part=0;part<4;++part)motionLanes[part]=lanes[part];
+ for(int part=0;part<4;++part){motionLanes[part]=lanes[part];motionStyles[part]=styles[part];}
  for(int p=0;p<4;++p)intervalGlideMs[p]=times[p];
  disabledParts=disabled;
  setPatchTitle(title.isEmpty()?"Untitled":title);

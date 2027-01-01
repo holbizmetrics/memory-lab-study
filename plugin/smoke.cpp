@@ -417,7 +417,7 @@ int main(int argc,char**argv){
    auto* mode=dynamic_cast<juce::ComboBox*>(find(*editor,"linkMode"));
    check(mode,"link preview");
    mode->setSelectedId(MemoryLabProcessor::LinkSession::Relative,juce::sendNotificationSync);
-   for(auto id:{"linkPart2","linkPart3","linkPart4","linkWrap"}){
+   for(auto id:{"linkPart2","linkPart3","linkPart4","linkDirection2","linkDirection4","linkWrap"}){
     auto* b=dynamic_cast<juce::Button*>(find(*editor,id));
     check(b&&bool(b->onClick),"link preview button");
     b->setToggleState(true,juce::dontSendNotification);b->onClick();
@@ -427,6 +427,19 @@ int main(int argc,char**argv){
    mode->setSelectedId(MemoryLabProcessor::LinkSession::Off,juce::sendNotificationSync);
    check(memorylab::patch::apply(*processor,before).wasOk(),"restore link preview");
    processor->setPatchTitle(name);
+  }
+  {
+   auto before=memorylab::patch::encode(*processor);
+   auto* parts=dynamic_cast<juce::Button*>(find(*editor,"partsPage"));
+   auto* sequence=dynamic_cast<juce::Button*>(find(*editor,"motionLanePage"));
+   check(parts&&sequence,"motion navigation");
+   memorylab::MotionLane lane;lane.enabled=true;lane.style={memorylab::MotionShape::sine,72};
+   processor->setMotionLane(0,lane);parts->onClick();sequence->onClick();snapshot("motion-sine.png");
+   lane.style={memorylab::MotionShape::sawDown,80,false,false,true};
+   processor->setMotionLane(0,lane);parts->onClick();sequence->onClick();
+   editor->setSize(832,592);snapshot("motion-saw-compact.png");editor->setSize(1040,740);
+   check(memorylab::patch::apply(*processor,before).wasOk(),"restore after motion previews");
+   voice->onClick();
   }
   auto*drivePage=dynamic_cast<juce::Button*>(find(*editor,"drivePage"));check(drivePage&&bool(drivePage->onClick),"drive page missing");drivePage->onClick();snapshot("drive.png");
   set(*processor,"postFilterAmp",1);snapshot("voice-path.png");editor->setSize(832,592);snapshot("voice-path-compact.png");editor->setSize(1040,740);set(*processor,"postFilterAmp",0);

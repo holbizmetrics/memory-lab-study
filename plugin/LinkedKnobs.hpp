@@ -16,6 +16,7 @@ class LinkStrip final : public juce::Component {
  Settings& settings;
  juce::ComboBox mode;
  std::array<juce::ToggleButton,4> parts;
+ std::array<juce::TextButton,4> directions;
  juce::ToggleButton wrap{"WRAP"};
  juce::String focus;
  Settings::Positions* offsets=nullptr;
@@ -25,6 +26,10 @@ class LinkStrip final : public juce::Component {
  std::array<bool,4> open{};
 
  bool includes(int part)const{return (settings.mask&(1u<<part))!=0;}
+ bool negative(int part)const{return (settings.negativeMask&(1u<<part))!=0;}
+ bool opposite(int leader,int follower)const{
+  return settings.mode==Settings::Relative&&negative(leader)!=negative(follower);
+ }
  bool grouped(int part)const{return includes(part)&&(settings.mask&(settings.mask-1))!=0;}
  void changed(){
   finish();
@@ -32,11 +37,17 @@ class LinkStrip final : public juce::Component {
   refresh();
  }
  void refresh(){
+  const bool relativeMode=settings.mode==Settings::Relative;
   for(int i=0;i<4;++i){
    parts[i].setVisible(settings.mode!=Settings::Off);
    parts[i].setToggleState(includes(i),juce::dontSendNotification);
+   auto& direction=directions[i];
+   direction.setVisible(relativeMode);
+   direction.setEnabled(includes(i));
+   direction.setToggleState(negative(i),juce::dontSendNotification);
+   direction.setButtonText(negative(i)?juce::String::charToString(0x2212):juce::String("+"));
   }
-  const bool relativeMode=settings.mode==Settings::Relative;
+  resized();
   wrap.setEnabled(relativeMode);
   wrap.setButtonText(relativeMode?"WRAP":"WRAP (REL)");
   wrap.setToggleState(relativeMode&&settings.wrap,juce::dontSendNotification);
@@ -64,7 +75,7 @@ public:
   addAndMakeVisible(mode);mode.setComponentID("linkMode");mode.setName("Link knobs");
   mode.addItem("Off",Settings::Off);mode.addItem("Absolute",Settings::Absolute);mode.addItem("Relative",Settings::Relative);
   mode.setSelectedId(settings.mode,juce::dontSendNotification);
-  mode.setTooltip("Absolute matches values. Relative moves checked knobs by equal travel and remembers offsets at the limits.");
+  mode.setTooltip("Absolute matches values. Relative keeps offsets. Set opposite signs to move knobs in opposite directions.");
   mode.onChange=[this]{
    settings.mode=mode.getSelectedId();
    if(settings.mode!=Settings::Off&&!settings.mask)settings.mask=1u<<processor.editingPart.load();
@@ -77,7 +88,19 @@ public:
    b.setTooltip("Include this part in the link group. Choose the leader with EDIT PART above. Dice has separate targets.");
    b.onClick=[this,i]{
     if(parts[i].getToggleState())settings.mask|=1u<<i;
-    else settings.mask&=~(1u<<i);
+    else {settings.mask&=~(1u<<i);settings.negativeMask&=~(1u<<i);}
+    changed();
+   };
+   auto& direction=directions[i];
+   addChildComponent(direction);
+   direction.setComponentID("linkDirection"+juce::String(i+1));
+   direction.setName("Negative link direction for part "+juce::String(i+1));
+   direction.setClickingTogglesState(true);
+   direction.setColour(juce::TextButton::buttonOnColourId,amber);
+   direction.setTooltip("Same signs move together. Opposite signs move apart. Either part can lead.");
+   direction.onClick=[this,i]{
+    if(directions[i].getToggleState())settings.negativeMask|=1u<<i;
+    else settings.negativeMask&=~(1u<<i);
     changed();
    };
   }
@@ -93,7 +116,10 @@ public:
   if(!includes(leader))return part+" outside link group";
   if(!grouped(leader))return part+"   /   Check another part to link";
   juce::String info=part+" leads";
-  for(int i=0;i<4;++i)if(i!=leader&&includes(i))info<<"   P"<<i+1;
+  for(int i=0;i<4;++i)if(i!=leader&&includes(i)){
+   info<<"   P"<<i+1;
+   if(opposite(leader,i))info<<" reverse";
+  }
   return info;
  }
  void showKnob(const juce::String& id){focus=id;repaint();}
@@ -131,7 +157,7 @@ public:
   for(int i=0;i<4;++i)if(i!=leader&&includes(i)){
    auto* target=parameters[i];
    const float desired=settings.mode==Settings::Absolute?value:
-    relative(pos.origin[i],delta,settings.wrap&&allowWrap,target->getNormalisableRange());
+    relative(pos.origin[i],opposite(leader,i)?-delta:delta,settings.wrap&&allowWrap,target->getNormalisableRange());
    const float snapped=target->convertTo0to1(target->convertFrom0to1(desired));
    if(!juce::approximatelyEqual(target->getValue(),snapped)){
     if(!open[i]){target->beginChangeGesture();open[i]=true;}
@@ -150,8 +176,13 @@ public:
  }
  void resized()override{
   mode.setBounds(50,1,126,28);
-  for(int i=0;i<4;++i)parts[i].setBounds(246+i*54,0,53,30);
-  wrap.setBounds(462,0,108,30);
+  const bool relativeMode=settings.mode==Settings::Relative;
+  for(int i=0;i<4;++i){
+   const int x=246+i*(relativeMode?82:54);
+   parts[i].setBounds(x,0,53,30);
+   directions[i].setBounds(x+53,3,24,24);
+  }
+  wrap.setBounds(relativeMode?574:462,0,relativeMode?78:108,30);
  }
  void paint(juce::Graphics& g)override{
   const bool active=settings.mode!=Settings::Off;
@@ -160,7 +191,7 @@ public:
   g.drawText("LINK",0,0,48,30,juce::Justification::centredLeft);
   const int leader=processor.editingPart.load();
   if(active)g.drawText("GROUP",184,0,60,30,juce::Justification::centred);
-  else g.drawText("Choose Relative to use Wrap",190,0,270,30,juce::Justification::centredLeft);
+  else g.drawText("Relative offers direction and Wrap",190,0,270,30,juce::Justification::centredLeft);
   juce::String info;
   if(!active)info="Double-click to reset   /   Click value to type";
   else if(!includes(leader))info="P"+juce::String(leader+1)+" edits alone. Check it to join.";
@@ -170,9 +201,12 @@ public:
   else if(focus=="volume"&&settings.mode==Settings::Relative&&settings.wrap)info="OUTPUT stops at limits for level safety.";
   else for(int i=0;i<4;++i)if(includes(i)){
    auto* parameter=processor.state.getParameter(MemoryLabProcessor::partId(i,focus));
-   if(parameter)info<<"P"<<i+1<<"  "<<parameter->getText(parameter->getValue(),12)<<"     ";
+   if(parameter){
+    if(info.isNotEmpty())info<<"   ";
+    info<<"P"<<i+1<<" "<<parameter->getText(parameter->getValue(),12);
+   }
   }
-  const int left=573;
+  const int left=wrap.getRight()+3;
   g.setColour(active?mint:muted);g.setFont(juce::Font(juce::FontOptions(13.f)));
   g.drawFittedText(info,left,0,getWidth()-left,30,juce::Justification::centredLeft,1);
  }

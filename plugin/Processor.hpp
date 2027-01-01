@@ -47,6 +47,7 @@ public:
   enum Mode { Off=1,Absolute,Relative };
   int mode=Off;
   unsigned mask=0;
+  unsigned negativeMask=0; // Opposite signs move apart, regardless of which part leads.
   bool wrap=false;
   struct Positions {
    int leader=-1;
@@ -63,6 +64,13 @@ public:
  void writePartPlayback(juce::XmlElement&)const;
  static bool readPartPlayback(const juce::XmlElement&,unsigned&);
  std::array<std::atomic<std::uint64_t>,4> motionLanes{{0,0,0,0}};
+ std::array<std::atomic<int>,4> motionStyles{{0,0,0,0}};
+ memorylab::MotionLane motionLane(int part)const{
+  auto lane=memorylab::MotionLane::decode(motionLanes[part].load());
+  lane.style=memorylab::MotionStyle::decode(motionStyles[part].load());
+  return lane;
+ }
+ static bool readMotionStyles(const juce::XmlElement&,std::array<int,4>&);
  std::array<std::atomic<float>,4> motionPositions{{-1.f,-1.f,-1.f,-1.f}};
  std::array<std::atomic<int>,4> intervalGlideMs{{20,20,20,20}};
  // Base three: OSC 1 is the low digit, OSC 2 the high digit (1/7/9 saws).
@@ -119,10 +127,11 @@ private:
   std::vector<float> values;
   int localArp,saws,playing,interval;
   std::uint64_t motion;
+  int motionStyle;
   memorylab::ArpPattern pattern;
   bool operator==(const PartSound& s)const{
    return pattern==s.pattern && values==s.values && localArp==s.localArp && saws==s.saws && playing==s.playing
-       && interval==s.interval && motion==s.motion;
+       && interval==s.interval && motion==s.motion && motionStyle==s.motionStyle;
   }
  };
  struct TransferUndo {

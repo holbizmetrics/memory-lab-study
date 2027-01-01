@@ -23,13 +23,13 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
  if(patchFile){
   auto patch=juce::parseXML(juce::File(juce::String::fromUTF8(patchFile)));
   const auto schema=patch?patch->getIntAttribute("schemaVersion"):0;
-  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=35,"capture expects schema 4 through 35 patch");
+  check(patch&&patch->hasTagName("MemoryLabPatch")&&schema>=4&&schema<=36,"capture expects schema 4 through 36 patch");
   juce::MemoryBlock state;p->getStateInformation(state);auto outer=juce::AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()));check(bool(outer),"capture host state XML");
   auto* component=outer->getChildByName("IComponent");check(component!=nullptr,"capture VST3 component state");
   juce::MemoryBlock componentState;check(componentState.fromBase64Encoding(component->getAllSubText()),"capture component decode");
   auto xml=juce::AudioProcessor::getXmlFromBinary(componentState.getData(),int(componentState.getSize()));check(bool(xml),"capture processor XML");
   int expected=0;for(auto*entry:xml->getChildIterator())if(entry->hasTagName("PARAM"))++expected;
-  const int patchCount=patch->getIntAttribute("schemaVersion")==4?40:patch->getIntAttribute("schemaVersion")==5?41:patch->getIntAttribute("schemaVersion")==6?42:patch->getIntAttribute("schemaVersion")==7?46:patch->getIntAttribute("schemaVersion")==8?49:patch->getIntAttribute("schemaVersion")==9?58:patch->getIntAttribute("schemaVersion")==10?76:patch->getIntAttribute("schemaVersion")==11?92:patch->getIntAttribute("schemaVersion")==12?100:patch->getIntAttribute("schemaVersion")==13?103:patch->getIntAttribute("schemaVersion")==14?106:patch->getIntAttribute("schemaVersion")==15?409:patch->getIntAttribute("schemaVersion")==16?425:patch->getIntAttribute("schemaVersion")==17?457:patch->getIntAttribute("schemaVersion")==18?473:patch->getIntAttribute("schemaVersion")==19?497:patch->getIntAttribute("schemaVersion")==20?501:patch->getIntAttribute("schemaVersion")==21?505:patch->getIntAttribute("schemaVersion")==22?513:patch->getIntAttribute("schemaVersion")==23?514:patch->getIntAttribute("schemaVersion")==24?518:patch->getIntAttribute("schemaVersion")==25?522:patch->getIntAttribute("schemaVersion")==26?526:schema==35?554:530;
+  const int patchCount=patch->getIntAttribute("schemaVersion")==4?40:patch->getIntAttribute("schemaVersion")==5?41:patch->getIntAttribute("schemaVersion")==6?42:patch->getIntAttribute("schemaVersion")==7?46:patch->getIntAttribute("schemaVersion")==8?49:patch->getIntAttribute("schemaVersion")==9?58:patch->getIntAttribute("schemaVersion")==10?76:patch->getIntAttribute("schemaVersion")==11?92:patch->getIntAttribute("schemaVersion")==12?100:patch->getIntAttribute("schemaVersion")==13?103:patch->getIntAttribute("schemaVersion")==14?106:patch->getIntAttribute("schemaVersion")==15?409:patch->getIntAttribute("schemaVersion")==16?425:patch->getIntAttribute("schemaVersion")==17?457:patch->getIntAttribute("schemaVersion")==18?473:patch->getIntAttribute("schemaVersion")==19?497:patch->getIntAttribute("schemaVersion")==20?501:patch->getIntAttribute("schemaVersion")==21?505:patch->getIntAttribute("schemaVersion")==22?513:patch->getIntAttribute("schemaVersion")==23?514:patch->getIntAttribute("schemaVersion")==24?518:patch->getIntAttribute("schemaVersion")==25?522:patch->getIntAttribute("schemaVersion")==26?526:schema>=35?554:530;
   check((expected==554&&patchCount<=554)||(expected==530&&patchCount<=530)||(expected==526&&patchCount<=526)||(expected==522&&patchCount<=522)||(expected==518&&patchCount<=518)||(expected==514&&patchCount<=514)||(expected==513&&patchCount<=513)||(expected==505&&patchCount<=505)||(expected==501&&patchCount<=501)||(expected==497&&patchCount<=497)||(expected==473&&patchCount<=473)||(expected==457&&patchCount<=457)||(expected==425&&patchCount<=425)||(expected==409&&patchCount<=409)||(expected==106&&patchCount<=106)||(expected==103&&patchCount<=103)||(expected==100&&patchCount<=100)||(expected==92&&patchCount<=92)||expected==patchCount||(expected==42&&patchCount==41)||(expected==46&&(patchCount==41||patchCount==42))||(expected==49&&(patchCount==41||patchCount==42||patchCount==46))||(expected==58&&(patchCount==40||patchCount==41||patchCount==42||patchCount==46||patchCount==49))||(expected==76&&(patchCount==40||patchCount==41||patchCount==42||patchCount==46||patchCount==49||patchCount==58)),"capture patch schema does not match module controls");
   if(expected>=42&&patchCount==41)for(auto*entry:xml->getChildIterator())if(entry->getStringAttribute("id")=="lfoShape")entry->setAttribute("value",0.);
   int applied=0;std::set<juce::String>seen;for(auto*entry:patch->getChildIterator()){
@@ -38,6 +38,11 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
    check(found,"capture unknown patch ID");
   }
   check(applied==patchCount,"capture incomplete patch");
+  if(schema>=36)for(int part=1;part<=4;++part){
+   const auto key="motionStyle"+juce::String(part);
+   check(xml->getIntAttribute("version")>=38,"capture needs motion shapes");
+   if(patch->hasAttribute(key))xml->setAttribute(key,patch->getStringAttribute(key));
+  }
   if(schema>=28)for(int part=1;part<=4;++part){
    const auto key="motionLane"+juce::String(part);
    if(patch->hasAttribute(key)){
@@ -105,6 +110,8 @@ int capture(const char*bundle,const char*stem,const char*setting,const char*patc
   if(schema>=28)for(int part=1;part<=4;++part){
    const auto key="motionLane"+juce::String(part);
    check(xml->getStringAttribute(key)==actual->getStringAttribute(key),"capture motion lane mismatch");
+   const auto style="motionStyle"+juce::String(part);
+   check(xml->getStringAttribute(style)==actual->getStringAttribute(style),"capture motion shape mismatch");
   }
   if(schema>=30)for(int part=1;part<=4;++part){
    const auto key="osc2GlideMs"+juce::String(part);

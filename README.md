@@ -1,6 +1,10 @@
 # Drive Memory Lab — standalone PCLA-assisted audio investigation
 
-The current instrument is [0.44 alpha.1](releases/v0.44.0-alpha.1.md).
+The current instrument is [0.45 alpha.1](releases/v0.45.0-alpha.1.md).
+
+Open **PARTS → SEQUENCE** and enable a [motion lane](plugin/MOTION-SEQUENCE.md).
+Choose **Sine** for a continuous sweep or try **Sawtooth Down** with **Smooth**.
+Return to **Drawn** to recall your points before you edit the graph.
 
 Open **OSC** and choose [**SAW BANKS**](plugin/SAW-BANKS.md) to shape each
 oscillator. Try seven saws, then adjust Width while holding a note.
@@ -8,7 +12,8 @@ oscillator. Try seven saws, then adjust Width while holding a note.
 Use **EDIT PART** in the header to switch between parts on the current page.
 To [link knobs](plugin/LINKED-KNOBS.md), select P1, choose **Relative** above the
 keyboard, check P1 and P3, then turn cutoff on P1. Watch both values as
-you sweep. Try **Wrap** or choose **Absolute** to match values.
+you sweep. Click **+** beside P3 to reverse its direction. Try **Wrap**
+or choose **Absolute** to match values.
 
 To vary a performance while keeping the sound, choose **DICE → ARP**.
 [ARP Dice](plugin/RANDOMIZER.md#arp-dice-in-042) works on selected

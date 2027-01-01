@@ -656,7 +656,7 @@ public:
   g.fillAll(ink);g.setColour(white);g.setFont(juce::Font(juce::FontOptions(27.f,juce::Font::bold)));g.drawText("MEMORY LAB",30,20,320,36,juce::Justification::centredLeft);
   g.setColour(mint);g.setFont(juce::Font(juce::FontOptions(15.f)));g.drawText(processor.patchTitle(),31,51,300,21,juce::Justification::centredLeft,true);
   g.setColour(muted);g.setFont(juce::Font(juce::FontOptions(12.f)));
-  g.drawText("0.44a1",234,29,90,20,juce::Justification::centredLeft);
+  g.drawText("0.45a1",234,29,90,20,juce::Justification::centredLeft);
   g.drawText("EDIT PART",340,48,80,27,juce::Justification::centredLeft);
   g.setColour(processor.links.mode!=MemoryLabProcessor::LinkSession::Off&&linkStrip.isVisible()?amber:mint);
   g.setFont(juce::Font(juce::FontOptions(14.f)));

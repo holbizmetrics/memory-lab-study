@@ -71,7 +71,45 @@ void motionLaneRangeChecks(){
  std::cout<<"PASS motion range: "<<contexts<<" rate/block/destination/filter contexts, Play isolation, finite audio, tempo changes, negative/backward/forward transport, stopped continuation and fallback\n";
 }
 
+void motionWaveChecks(){
+ using namespace memorylab;
+ using Shape=MotionShape;
+ MotionLane l;
+ check(l.style.encode()==0,"legacy motion style");
+ l.points={-63,17,-25,51,0,-32,19,11};
+ const auto raw=l.encode();
+ for(auto shape:{Shape::drawn,Shape::triangle,Shape::sine,Shape::sawUp,Shape::sawDown,Shape::square}){
+  for(int flags=0;flags<8;++flags)for(int depth:{0,37,100}){
+   l.style={shape,depth,bool(flags&1),bool(flags&2),bool(flags&4)};
+   const auto word=l.style.encode();
+   check(MotionStyle::valid(word)&&MotionStyle::decode(word).encode()==word&&l.encode()==raw,"motion style damaged points");
+   for(int n=0;n<=512;++n){
+    const auto x=l.sample(n/512.);
+    check(std::isfinite(x)&&std::abs(x)<=.01*depth+1e-12,"motion depth bounds");
+   }
+  }
+ }
+ l.style={Shape::sine};
+ check(std::abs(l.sample(.0625)-std::sin(3.141592653589793/8))<1e-12&&l.sample(.25)==1,"sine interpolated");
+ l.style={Shape::triangle};
+ check(l.sample(0)==-1&&l.sample(.5)==1&&l.sample(.875)==-.5,"triangle");
+ l.style={Shape::sawUp};
+ check(l.sample(0)==-1&&l.sample(.999)>.997&&l.sample(1)==-1,"ramp reset");
+ l.style.reversed=true;
+ check(l.sample(0)==1&&l.sample(.75)==-.5,"reverse saw");
+ l.style={Shape::sawDown,40,true};
+ check(l.sample(0)==-.4&&l.sample(.75)==.2,"inverted saw");
+ l.style={Shape::square};
+ check(l.sample(.49999)==1&&l.sample(.5)==-1&&l.sample(.99999)==-1&&l.sample(1)==1,"square duty");
+ for(auto shape:{Shape::sawUp,Shape::sawDown,Shape::square}){
+  l.style={shape,100,false,false,true};
+  check(std::abs(l.sample(.999999)-l.sample(0))<.001&&std::abs(l.sample(.499999)-l.sample(.5))<.001,"smoothed edge");
+ }
+ l.style={Shape::drawn,50,true,true};
+ check(l.sample(.125)==-.5*11./63.&&l.sample(0)==.5,"reverse drawn");
+}
 void motionLaneChecks(){
+ motionWaveChecks();
  using namespace memorylab;
  struct PlayHead:juce::AudioPlayHead {
   double ppq=0;
@@ -123,10 +161,42 @@ void motionLaneChecks(){
  check(inactive->isVisible()&&inactive->getText().startsWith("Part 3 is inactive"),"two-layer mode did not explain the inactive part");
  set(*active,"partMode",3);click("partsPage");click("motionLanePage");
  check(!inactive->isVisible(),"inactive part message survived the return to four layers");
- click("motionLaneTriangle");
- check(active->editingPart.load()==2&&active->motionLanes[2].load()!=0&&active->motionLanes[1].load()==lane.encode(),"motion editor changed the wrong part");
+ auto* shape=dynamic_cast<juce::ComboBox*>(find(*editor,"motionLaneShape"));
+ auto* depth=dynamic_cast<juce::Slider*>(find(*editor,"motionLaneDepth"));
+ check(shape&&depth&&shape->getNumItems()==6,"motion shape controls missing");
+ auto toggle=[&](const char* id){
+  auto* b=dynamic_cast<juce::Button*>(find(*editor,id));check(b&&b->isEnabled(),"missing motion toggle");
+  b->setToggleState(!b->getToggleState(),juce::dontSendNotification);click(id);
+ };
+ const auto old=active->motionLane(2);
+ shape->setSelectedId(2,juce::sendNotificationSync);
+ check(active->editingPart.load()==2&&active->motionLane(2).style.shape==MotionShape::triangle&&active->motionLanes[1].load()==lane.encode(),"motion editor changed the wrong part");
+ shape->setSelectedId(4,juce::sendNotificationSync);
+ toggle("motionLaneInvert");toggle("motionLaneReverse");toggle("motionLaneSmooth");
+ depth->setValue(43,juce::sendNotificationSync);
+ const auto updated=active->motionLane(2);
+ check(updated.style.depth==43&&updated.style.inverted&&updated.style.reversed&&updated.style.smooth&&updated.encode()==old.encode(),"motion edit");
+ {
+  auto recalled=std::make_unique<MemoryLabProcessor>();
+  const auto serial=patch::encode(*active);
+  check(patch::apply(*recalled,serial).wasOk()&&patch::encode(*recalled)==serial,"motion style patch recall");
+  auto bad=juce::parseXML(serial);
+  for(auto text:{"-1","6","7","6464","3x","0.5"}){
+   bad->setAttribute("motionStyle3",text);
+   check(patch::apply(*recalled,bad->toString()).failed()&&patch::encode(*recalled)==serial,"invalid style accepted");
+  }
+  juce::MemoryBlock block;active->getStateInformation(block);
+  patch::initialise(*recalled);
+  check(recalled->motionStyles[2].load()==0,"init kept style");
+  recalled->setStateInformation(block.getData(),int(block.getSize()));
+  check(patch::encode(*recalled)==serial,"motion style project recall");
+  auto older=juce::parseXML(serial);older->setAttribute("schemaVersion",35);older->removeAttribute("motionStyle3");
+  check(patch::apply(*recalled,older->toString()).wasOk()&&recalled->motionStyles[2].load()==0,"legacy style migration");
+ }
+ shape->setSelectedId(1,juce::sendNotificationSync);
+ check(active->motionLane(2).points==old.points,"drawn points overwritten");
  click("motionLaneFlatten");
- check(active->motionLanes[2].load()==0,"flatten did not clear curve");
+ check(active->motionLanes[2].load()==0&&active->motionStyles[2].load()==0,"flatten did not clear curve");
 
  juce::AudioBuffer<float> a(2,512),b(2,512);
  juce::MidiBuffer ma,mb;

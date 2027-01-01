@@ -5,7 +5,7 @@
 #include <set>
 
 namespace memorylab::patch {
-inline constexpr int schemaVersion=35;
+inline constexpr int schemaVersion=36;
 inline bool isSawShape(const juce::String& id){
  const auto base=id.fromLastOccurrenceOf("__",false,false);
  return base.startsWith("bank1")||base.startsWith("bank2");
@@ -14,6 +14,7 @@ inline bool isSawShape(const juce::String& id){
 inline void initialise(MemoryLabProcessor& processor){
  for(auto* p:processor.getParameters()){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}
  for(auto& lane:processor.motionLanes)lane=0;
+ for(auto& style:processor.motionStyles)style=0;
  for(auto& ms:processor.intervalGlideMs)ms=20;
  for(auto& word:processor.playingModes)word=MemoryLabProcessor::defaultPlaying;
  for(auto& bank:processor.sawBanks)bank=0;
@@ -49,6 +50,9 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
  const bool legacy=root->getStringAttribute("schemaVersion")=="1";
  const bool oldOscillators=legacy||root->getStringAttribute("schemaVersion")=="2";
  const bool oldNoise=oldOscillators||root->getStringAttribute("schemaVersion")=="3";
+ std::array<int,4> styles{};
+ if(version>=36&&!MemoryLabProcessor::readMotionStyles(*root,styles))
+  return juce::Result::fail("The patch contains invalid motion shape settings.");
  std::array<std::uint64_t,4> lanes{};
  std::array<int,4> times{{20,20,20,20}};
  std::array<int,4> modes{};
@@ -150,7 +154,7 @@ inline juce::Result apply(MemoryLabProcessor& processor,const juce::String& text
   return juce::Result::fail("The patch does not contain every control.");
  for(const auto& value:values){auto* p=value.first;p->beginChangeGesture();p->setValueNotifyingHost(value.second);p->endChangeGesture();}
  for(int p=0;p<4;++p)processor.intervalGlideMs[p]=times[p];
- for(int part=0;part<4;++part)processor.motionLanes[part]=lanes[part];
+ for(int part=0;part<4;++part){processor.motionLanes[part]=lanes[part];processor.motionStyles[part]=styles[part];}
  for(int p=0;p<4;++p)processor.patterns[p].store(rhythms[p]);
  for(int p=0;p<4;++p)processor.partArps[p]=local[p];
  for(int p=0;p<4;++p)processor.sawBanks[p]=banks[p];

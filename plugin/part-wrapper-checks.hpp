@@ -26,7 +26,7 @@ void transferChecks(){
   p->setIntervalGlide(i,20+10*i);
   p->setPlaying(i,Playing{true,true,false,Playing::Always,30+i});
   MotionLane lane;lane.enabled=true;lane.points={-60,-30,0,30,60,30,0,-30};
-  lane.points[0]+=i;p->setMotionLane(i,lane);
+  lane.points[0]+=i;lane.style={MotionShape(i+1),35+10*i,i==2,i==1,i==3};p->setMotionLane(i,lane);
  }
  const auto start=patch::encode(*p);
  auto ref=std::make_unique<MemoryLabProcessor>();
@@ -43,6 +43,7 @@ void transferChecks(){
    }
    check(p->playingModes[i].load()==ref->playingModes[old].load()
       && p->motionLanes[i].load()==ref->motionLanes[old].load()
+      && p->motionStyles[i].load()==ref->motionStyles[old].load()
       && p->sawBanks[i].load()==ref->sawBanks[old].load()
       && p->intervalGlideMs[i].load()==ref->intervalGlideMs[old].load(),"lost part extras");
   }
